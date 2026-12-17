@@ -1,0 +1,1636 @@
+openapi: 3.0.3
+info:
+  title: Andy V2 API（P3 契约）
+  version: 1.0.2-p3
+  description: |
+    Andy V2 个人事务管家 · 接口契约（P3 冻结版）。
+    仅本机使用（http://127.0.0.1:8000），无鉴权。
+    时间字段统一 ISO 8601 带 +08:00 偏移；主键为整数；错误体统一 {code, message, field?}。
+servers:
+  - url: http://127.0.0.1:8000
+    description: 本机（localhost）
+
+tags:
+  - name: 系统
+  - name: 抽取预览（F1）
+  - name: 任务与视图（F2–F4 / F15 / M10）
+  - name: 完成后续（F6）
+  - name: 目标分解（F5）
+  - name: 报表与建议（F8 / F9）
+  - name: 成本看板（F11 / F14）
+  - name: 资料库（F17）
+  - name: 设置与偏好（F13 / F16）
+
+paths:
+  /api/health:
+    get:
+      tags: [系统]
+      summary: 健康检查
+      operationId: getHealth
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+
+  # ------------------------------------------------------------------ 抽取（F1）
+  /api/extractions:
+    post:
+      tags: [抽取预览（F1）]
+      summary: 文本抽取 → 结构化预览（不写任务表）
+      description: |
+        关联 AC-01、AC-05、AC-06、AC-07、AC-09、AC-80。
+        空文本 / 超长文本在调模型前就被挡下（400，run_log 无新增）；
+        没有识别到任务时返回 200、tasks=[]、preview_id=null（不产生预览）；
+        模型失败返回 503 MODEL_UNAVAILABLE，run_log 记一条失败记录。
+        单次模型调用 Token 超 8k 上限 → 400 TOKEN_BUDGET_EXCEEDED，中断并提示（NFR-14；run_log 记失败）。
+        每个预览任务都带提醒设置：remind_leads 默认取设置里的 remind_lead_minutes（AC-80），remind_sound 默认取设置值。
+      operationId: createExtraction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractionRequest'
+      responses:
+        '200':
+          description: 抽取结果（预览）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/previews/{preview_id}/confirm:
+    post:
+      tags: [抽取预览（F1）]
+      summary: 确认入库（幂等：preview_id 即幂等键）
+      description: |
+        关联 AC-02、AC-04、AC-08。
+        请求体可带用户修改后的任务列表（与预览条数一致）；省略则按预览原值入库。
+        首次确认：任务表新增 N 条，status=未开始，返回 idempotent_replay=false。
+        同一 preview_id 再次确认：不再新增，返回 200、同一批任务 id、idempotent_replay=true。
+        已取消的预览再确认：409 PREVIEW_CLOSED。预览不存在：404 PREVIEW_NOT_FOUND。
+      operationId: confirmPreview
+      parameters:
+        - $ref: '#/components/parameters/PreviewId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewConfirmRequest'
+      responses:
+        '200':
+          description: 入库结果（幂等）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewConfirmResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/previews/{preview_id}/cancel:
+    post:
+      tags: [抽取预览（F1）]
+      summary: 取消预览（不写库）
+      description: 关联 AC-03。首次取消把预览置为已取消；重复取消返回 200 同一结果（幂等）。已确认的预览不可取消：409 PREVIEW_CLOSED。
+      operationId: cancelPreview
+      parameters:
+        - $ref: '#/components/parameters/PreviewId'
+      responses:
+        '200':
+          description: 已取消
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewCancelResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ------------------------------------------------------------------ 视图（F3 / F15 / M10）
+  /api/views/today:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 今日视图
+      description: 关联 AC-17、AC-21、AC-23。今日 00:00–24:00 到期的任务；包含已完成 / 已提交，排除已取消。
+      operationId: getTodayView
+      responses:
+        '200':
+          description: 今日视图
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayView'
+
+  /api/views/week:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 本周视图
+      description: 关联 AC-18、AC-23。自然周（周一 00:00 至周日 24:00）到期的任务；包含已完成 / 已提交，排除已取消。
+      operationId: getWeekView
+      responses:
+        '200':
+          description: 本周视图
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekView'
+
+  /api/views/overdue:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 逾期视图
+      description: 关联 AC-15、AC-19、AC-23。due_at < 当前时间 且 status ∈ {未开始, 在做}；排除已提交 / 已完成 / 已取消。
+      operationId: getOverdueView
+      responses:
+        '200':
+          description: 逾期视图
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListView'
+
+  /api/views/alarm:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 闹铃视图（所有 due_at 为空的任务）
+      description: 关联 AC-82、AC-85、AC-86。with_reminder = 设了 remind_at 的任务；without_reminder =「未设提醒」分组。已完成 / 已取消不显示。
+      operationId: getAlarmView
+      responses:
+        '200':
+          description: 闹铃视图
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlarmView'
+
+  /api/timeline:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 时间轨视图数据（M10）
+      description: |
+        关联 P1 F3、M10。返回所有有 due_at 且未取消的任务，按轨道分组：
+        - kind=goal：挂了目标的任务，按目标分轨（lane 顺序按 goal.id）
+        - kind=single：「单件任务」轨道（goal_id 为空），恒为最后一条
+        from / to 为可选过滤（闭区间，按 due_at）；省略则返回全部。
+      operationId: getTimeline
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: 时间轨数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  # ------------------------------------------------------------------ 任务（F2–F4 / F10）
+  /api/tasks:
+    post:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 手动录入任务（F2）
+      description: |
+        关联 AC-10–AC-16、AC-82。只填 title 允许保存（due_at 空）；不传 category/priority 用默认「其他」「中」；
+        允许 due_at 是过去时间（进逾期视图）；title 空/超长、日期非法 → 400。
+        due_at 与 remind_at 均不填 → 进闹铃视图「未设提醒」。
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateRequest'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/tasks/{task_id}:
+    get:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 任务详情
+      description: 关联 AC-22、AC-37、AC-56。详情含 goal（所属目标名）与 depends_on（前置任务 id 列表）。
+      operationId: getTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: 任务详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 编辑任务 / 改状态 / 写进度（部分更新）
+      description: |
+        关联 AC-04、AC-24–AC-27、AC-42、AC-43、AC-81、AC-86。
+        - 改 status=已完成 时自动触发 F6 后续候选生成（成功则返回 followup_candidates；模型无输出/失败 → null，不报错，AC-41）
+        - 「重新打开」= status 改为 在做（AC-27）
+        - progress_note 传 null 或 "" 表示清空；超 160 字 → 400
+        - 任何修改刷新 updated_at；改 due_at / remind_leads / status 后由 M3 重算提醒
+        - 设 due_at 的任务若带 remind_at，则自动忽略/清空 remind_at（应用层）
+      operationId: patchTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdateRequest'
+      responses:
+        '200':
+          description: 更新后的任务（可能带后续候选）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPatchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 删除任务（前端已二次确认）
+      description: |
+        关联 AC-28、AC-29、Q6。删除任务并物理删除该任务行与相关依赖 / 提醒记录 / 候选；
+        被它依赖的后置任务保留、状态不变（依赖行级联删）。不存在 → 404。
+      operationId: deleteTask
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tasks/{task_id}/dependencies:
+    put:
+      tags: [任务与视图（F2–F4 / F15 / M10）]
+      summary: 设置 / 移除前置任务（全量替换）
+      description: |
+        关联 AC-56–AC-61。请求体 depends_on 是该任务的完整前置 id 集合（传 [] 即清空）。
+        校验：不能包含自己（400 SELF_DEPENDENCY）；不能形成循环（409 DEPENDENCY_CYCLE）；
+        引用的前置不存在 → 404 TASK_NOT_FOUND。成功后返回更新后的 Task。
+      operationId: putTaskDependencies
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [depends_on]
+              properties:
+                depends_on:
+                  type: array
+                  items: {type: integer}
+                  uniqueItems: true
+      responses:
+        '200':
+          description: 更新后的任务
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ------------------------------------------------------------------ 后续候选（F6）
+  /api/followup-candidates/{candidate_id}/accept:
+    post:
+      tags: [完成后续（F6）]
+      summary: 接受后续候选 → 生成新任务
+      description: 关联 AC-39。新任务：status=未开始、due_at=null、goal_id 继承原任务、source=手动；候选置「已加入」。候选已处理 → 409 CANDIDATE_CLOSED。
+      operationId: acceptFollowupCandidate
+      parameters:
+        - $ref: '#/components/parameters/CandidateId'
+      responses:
+        '200':
+          description: 已加入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowupAcceptResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/followup-candidates/{candidate_id}/dismiss:
+    post:
+      tags: [完成后续（F6）]
+      summary: 忽略后续候选
+      description: 关联 AC-40。候选置「已忽略」，不新增任务。
+      operationId: dismissFollowupCandidate
+      parameters:
+        - $ref: '#/components/parameters/CandidateId'
+      responses:
+        '200':
+          description: 已忽略
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowupDismissResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ------------------------------------------------------------------ 目标（F5）
+  /api/goals:
+    get:
+      tags: [目标分解（F5）]
+      summary: 目标列表
+      description: 返回全部目标摘要（含任务数）。
+      operationId: listGoals
+      responses:
+        '200':
+          description: 目标列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GoalSummary'
+
+  /api/goals/{goal_id}:
+    get:
+      tags: [目标分解（F5）]
+      summary: 目标详情（含所属任务）
+      description: 关联 AC-37。任务详情里显示的目标名与任务数从此接口 / Task.goal 取得。
+      operationId: getGoal
+      parameters:
+        - name: goal_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 目标详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ------------------------------------------------------------------ 目标分解会话（F5 / R4）
+  /api/goal-sessions:
+    get:
+      tags: [目标分解（F5）]
+      summary: 会话列表（切换会话用）
+      operationId: listGoalSessions
+      responses:
+        '200':
+          description: 会话列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GoalSession'
+    post:
+      tags: [目标分解（F5）]
+      summary: 新建目标分解会话
+      description: |
+        创建一条空会话（thread_id = id）；之后向 /messages 发消息开始对话。
+        可选 `goal_id`：对已有目标重新分解（AC-44）——确认后新任务挂到该目标，不新建目标；
+        不传：确认时新建一个目标（AC-31）。
+      operationId: createGoalSession
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, maxLength: 100}
+                goal_id: {type: integer, nullable: true, description: 对已有目标重新分解时传入（AC-44）；不传则确认时新建目标}
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalSession'
+
+  /api/goal-sessions/{session_id}:
+    get:
+      tags: [目标分解（F5）]
+      summary: 会话详情（重新进入 / 跨天续跑）
+      description: |
+        关联 AC-35、AC-36。返回历史消息、待确认草稿 pending_preview，
+        以及 resume_summary（服务端基于已保存状态生成的「上次已确认信息」复述，新会话为空）。
+      operationId: getGoalSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: 会话详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalSessionDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/goal-sessions/{session_id}/messages:
+    post:
+      tags: [目标分解（F5）]
+      summary: 发送用户消息（SSE 流式返回）
+      description: |
+        关联 AC-30、AC-33、AC-34、AC-35、AC-36。SSE 事件（每行 `data:` 为 JSON）：
+        - event: message   → {"text": "..."} 助手文本（增量或整段）
+        - event: clarify   → {"question": "..."} 缺截止/可用时间时的追问
+        - event: preview   → {"preview": GoalPreview} 目标与任务草稿（不写库）
+        - event: done      → {"need_confirm": true|false}
+        - event: error     → {"code": "...", "message": "..."}
+        会话不存在 → 404 SESSION_NOT_FOUND（JSON，非 SSE）；会话已确认 → 409 SESSION_CLOSED。
+      operationId: postGoalMessage
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalMessageRequest'
+      responses:
+        '200':
+          description: SSE 流
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/goal-sessions/{session_id}/confirm:
+    post:
+      tags: [目标分解（F5）]
+      summary: 确认 / 取消目标分解草稿
+      description: |
+        关联 AC-31、AC-32。approved=true：写 goal（进行中、milestones 非空）+ N 条 task（goal_id、due_at、未开始），返回 written=true；
+        approved=false：什么都不写，written=false；两者都把会话置为已确认/已取消并结束当前 interrupt。
+      operationId: confirmGoalSession
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalConfirmRequest'
+      responses:
+        '200':
+          description: 确认结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalConfirmResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  # ------------------------------------------------------------------ 报表与建议（F8 / F9）
+  /api/reports:
+    get:
+      tags: [报表与建议（F8 / F9）]
+      summary: 周报 / 日报（确定性统计，不调模型）
+      description: |
+        关联 AC-45–AC-48。周报按自然周（周一 00:00 至周日 24:00），日报按当日 00:00–24:00；date 缺省为今天。
+        三类：completed（本周期内完成）、overdue_open（截至现在逾期未结：未开始/在做 且 due_at < now）、in_progress（在做）。
+        已取消不计入任何一类；同一时刻重复调用结果一致。
+      operationId: getReport
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema: {type: string, enum: [day, week]}
+        - name: date
+          in: query
+          required: false
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: 报表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/recommendations/today:
+    get:
+      tags: [报表与建议（F8 / F9）]
+      summary: 「今天先做什么」排序建议（最多 3 条）
+      description: |
+        关联 AC-49–AC-55。只选未结（未开始/在做）且 category ∈ {学习, 工作} 的任务，
+        排序：优先级（高>中>低）→ due_at 早者在前；只读，不修改任务。无候选时 items=[] 且 message 提示。
+      operationId: getTodayRecommendations
+      responses:
+        '200':
+          description: 建议列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationResponse'
+
+  # ------------------------------------------------------------------ 成本看板 / 日志（F11 / F14）
+  /api/metrics/dashboard:
+    get:
+      tags: [成本看板（F11 / F14）]
+      summary: 成本看板汇总
+      description: 关联 AC-62–AC-64。读 run_log 聚合：调用次数、总 Token、平均耗时、工具调用失败率、降级次数。无记录时全部为 0。
+      operationId: getDashboardMetrics
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: 看板数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardMetrics'
+
+  /api/run-logs:
+    get:
+      tags: [成本看板（F11 / F14）]
+      summary: run_log 明细列表（分页）
+      description: 关联 AC-64、AC-77、AC-79。默认按 created_at 倒序；is_fallback=true 查降级明细。响应不含任何 API Key（AC-79）。
+      operationId: listRunLogs
+      parameters:
+        - name: is_fallback
+          in: query
+          required: false
+          schema: {type: boolean}
+        - name: run_type
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/RunType'}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+        - name: offset
+          in: query
+          required: false
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: 日志列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunLogList'
+
+  # ------------------------------------------------------------------ 资料库（F17）
+  /api/libraries:
+    get:
+      tags: [资料库（F17）]
+      summary: 资料库列表（含文档数）
+      operationId: listLibraries
+      responses:
+        '200':
+          description: 资料库列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Library'
+    post:
+      tags: [资料库（F17）]
+      summary: 新建资料库
+      description: 关联 AC-89。name 去空格后为空 / 超 30 字 → 400 LIBRARY_NAME_REQUIRED。
+      operationId: createLibrary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryCreateRequest'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Library'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/libraries/{library_id}:
+    delete:
+      tags: [资料库（F17）]
+      summary: 删除资料库（级联删文档与片段）
+      operationId: deleteLibrary
+      parameters:
+        - $ref: '#/components/parameters/LibraryId'
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/libraries/{library_id}/documents:
+    get:
+      tags: [资料库（F17）]
+      summary: 文档列表（状态轮询也用它）
+      description: 关联 AC-90。每项含 filename、size_bytes、uploaded_at、status、error。
+      operationId: listDocuments
+      parameters:
+        - $ref: '#/components/parameters/LibraryId'
+      responses:
+        '200':
+          description: 文档列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [资料库（F17）]
+      summary: 上传文档（multipart）
+      description: |
+        关联 AC-90–AC-93。只收 pdf / docx / md / txt；≤ 20MB。
+        201 返回文档（status=待解析），后台解析完成后轮询变为 已就绪 / 失败；
+        失败（如纯扫描 PDF 无文字层）error=「提取不到文字（暂不支持扫描件）」，不参与检索。
+        格式不支持 → 400 UNSUPPORTED_FILE_TYPE；超过 20MB → 413 FILE_TOO_LARGE；资料库不存在 → 404。
+      operationId: uploadDocument
+      parameters:
+        - $ref: '#/components/parameters/LibraryId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 已接收，待解析
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: 文件超过 20MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/documents/{document_id}:
+    get:
+      tags: [资料库（F17）]
+      summary: 单个文档（轮询解析状态）
+      operationId: getDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: 文档
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [资料库（F17）]
+      summary: 删除文档（级联删片段；前端已二次确认）
+      description: 关联 AC-97、AC-98。删除后该文档及其片段不再参与检索。
+      operationId: deleteDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/libraries/{library_id}/qa:
+    post:
+      tags: [资料库（F17）]
+      summary: 资料库问答（检索 + 回答 + 引用）
+      description: |
+        关联 AC-94–AC-96、AC-99、AC-100。只在该资料库内检索。
+        - 空库 → 400 LIBRARY_EMPTY（不检索、run_log 无新增）
+        - 无命中 → 200 {answer: "资料库中没有找到相关内容", no_hit: true, sources: []}
+        - 命中 → answer + sources（文件名 + 原文片段 + chunk_index）
+        - 每次调用记 1 条 run_log（run_type=资料库问答）
+      operationId: askLibrary
+      parameters:
+        - $ref: '#/components/parameters/LibraryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QARequest'
+      responses:
+        '200':
+          description: 回答与来源
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QAResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  # ------------------------------------------------------------------ 设置与偏好（F13 / F16）
+  /api/settings:
+    get:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 获取设置
+      operationId: getSettings
+      responses:
+        '200':
+          description: 设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+    put:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 更新设置（全量）
+      description: 关联 AC-68、AC-87、AC-88。remind_lead_minutes：1–20 个互不相同的整数（分钟，1–43200）；保存后新预览与新计算使用新默认。
+      operationId: putSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdate'
+      responses:
+        '200':
+          description: 更新后的设置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/preferences:
+    get:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 长期偏好列表
+      operationId: listPreferences
+      responses:
+        '200':
+          description: 偏好列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Preference'
+    post:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 新增长期偏好（手动添加 / 测试用）
+      description: 关联 AC-72。对话中识别到的偏好由技能内部走同一 M7 服务写入。
+      operationId: createPreference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceCreate'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preference'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/preferences/extract:
+    post:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 从一句话抽取偏好候选（不写库）
+      description: |
+        关联 AC-72（CR-P3-03）。
+        输入一句话（如「晚上 11 点后别提醒我」）→ 返回候选 kind / content 草稿，不写库；
+        用户确认后由前端再调 POST /api/preferences 落库。
+        空 / 纯空白 → 400 TEXT_EMPTY；>500 字 → 400 TEXT_TOO_LONG；模型失败 → 503 MODEL_UNAVAILABLE；
+        识别不到偏好 → 200 {candidate: null, message: "没有识别到偏好"}。
+      operationId: extractPreference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceExtractRequest'
+      responses:
+        '200':
+          description: 偏好候选（不写库）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferenceExtractResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/preferences/{preference_id}:
+    delete:
+      tags: [设置与偏好（F13 / F16）]
+      summary: 删除长期偏好
+      description: 关联 AC-75。删除后对应抑制规则立即失效。
+      operationId: deletePreference
+      parameters:
+        - name: preference_id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+# ============================================================================
+components:
+
+  parameters:
+    PreviewId:
+      name: preview_id
+      in: path
+      required: true
+      schema: {type: string}
+      example: pv_3f9a2c7d
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema: {type: integer}
+    CandidateId:
+      name: candidate_id
+      in: path
+      required: true
+      schema: {type: integer}
+    SessionId:
+      name: session_id
+      in: path
+      required: true
+      schema: {type: string}
+      example: gs_9b1e4a02
+    LibraryId:
+      name: library_id
+      in: path
+      required: true
+      schema: {type: integer}
+    DocumentId:
+      name: document_id
+      in: path
+      required: true
+      schema: {type: integer}
+
+  responses:
+    BadRequest:
+      description: 输入错误（或校验失败）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: 冲突（状态不允许 / 循环依赖 / 幂等键已关闭）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: 模型不可用或降级后仍失败（可重试）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: TASK_TITLE_REQUIRED
+        message:
+          type: string
+          example: 任务名不能为空
+        field:
+          type: string
+          nullable: true
+          example: title
+
+    TaskStatus:
+      type: string
+      enum: [未开始, 在做, 已提交, 已完成, 已取消]
+
+    TaskSource:
+      type: string
+      enum: [学习通, QQ群, 微信群, 口述, 手动]
+
+    TaskCategory:
+      type: string
+      enum: [学习, 生活, 工作, 其他]
+
+    TaskPriority:
+      type: string
+      enum: [高, 中, 低]
+
+    RemindSound:
+      type: string
+      enum: [默认, 静音]
+
+    RemindLeads:
+      type: array
+      nullable: true
+      minItems: 1
+      maxItems: 20
+      uniqueItems: true
+      items:
+        type: integer
+        minimum: 1
+        maximum: 43200
+
+    GoalRef:
+      type: object
+      nullable: true
+      required: [id, title]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+
+    Task:
+      type: object
+      required:
+        - id
+        - title
+        - source
+        - category
+        - priority
+        - tags
+        - status
+        - remind_sound
+        - created_at
+        - updated_at
+        - depends_on
+      properties:
+        id: {type: integer}
+        title: {type: string, maxLength: 100}
+        due_at: {type: string, format: date-time, nullable: true}
+        source: {$ref: '#/components/schemas/TaskSource'}
+        source_text: {type: string, nullable: true}
+        submit_method: {type: string, nullable: true}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+        tags:
+          type: array
+          items: {type: string}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        progress_note: {type: string, nullable: true, maxLength: 160}
+        goal_id: {type: integer, nullable: true}
+        goal: {$ref: '#/components/schemas/GoalRef'}
+        depends_on:
+          type: array
+          items: {type: integer}
+          description: 前置任务 id 列表
+        remind_at: {type: string, format: date-time, nullable: true}
+        remind_leads: {$ref: '#/components/schemas/RemindLeads'}
+        remind_sound: {$ref: '#/components/schemas/RemindSound'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+
+    TaskCreateRequest:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 100}
+        due_at: {type: string, format: date-time, nullable: true}
+        source: {$ref: '#/components/schemas/TaskSource'}
+        source_text: {type: string, nullable: true}
+        submit_method: {type: string, nullable: true}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+        tags:
+          type: array
+          items: {type: string}
+        progress_note: {type: string, nullable: true, maxLength: 160}
+        goal_id: {type: integer, nullable: true}
+        remind_at: {type: string, format: date-time, nullable: true}
+        remind_leads: {$ref: '#/components/schemas/RemindLeads'}
+        remind_sound: {$ref: '#/components/schemas/RemindSound'}
+
+    TaskUpdateRequest:
+      type: object
+      description: 所有字段可选；只更新出现的字段（null 表示清空可空字段）。
+      properties:
+        title: {type: string, minLength: 1, maxLength: 100}
+        due_at: {type: string, format: date-time, nullable: true}
+        source: {$ref: '#/components/schemas/TaskSource'}
+        source_text: {type: string, nullable: true}
+        submit_method: {type: string, nullable: true}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+        tags:
+          type: array
+          items: {type: string}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        progress_note: {type: string, nullable: true, maxLength: 160}
+        goal_id: {type: integer, nullable: true}
+        remind_at: {type: string, format: date-time, nullable: true}
+        remind_leads: {$ref: '#/components/schemas/RemindLeads'}
+        remind_sound: {$ref: '#/components/schemas/RemindSound'}
+
+    FollowupCandidate:
+      type: object
+      required: [id, task_id, title, status]
+      properties:
+        id: {type: integer}
+        task_id: {type: integer}
+        title: {type: string}
+        status: {type: string, enum: [待确认, 已加入, 已忽略]}
+        created_task_id: {type: integer, nullable: true}
+
+    TaskPatchResponse:
+      type: object
+      required: [task, followup_candidates]
+      properties:
+        task: {$ref: '#/components/schemas/Task'}
+        followup_candidates:
+          type: array
+          nullable: true
+          maxItems: 3
+          items: {$ref: '#/components/schemas/FollowupCandidate'}
+
+    FollowupAcceptResponse:
+      type: object
+      required: [candidate, task]
+      properties:
+        candidate: {$ref: '#/components/schemas/FollowupCandidate'}
+        task: {$ref: '#/components/schemas/Task'}
+
+    FollowupDismissResponse:
+      type: object
+      required: [candidate]
+      properties:
+        candidate: {$ref: '#/components/schemas/FollowupCandidate'}
+
+    PreviewTask:
+      type: object
+      required: [title, source, category, priority, remind_sound]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 100}
+        due_at: {type: string, format: date-time, nullable: true}
+        submit_method: {type: string, nullable: true}
+        source: {$ref: '#/components/schemas/TaskSource'}
+        source_text: {type: string, nullable: true}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+        tags:
+          type: array
+          items: {type: string}
+        remind_leads: {$ref: '#/components/schemas/RemindLeads'}
+        remind_at: {type: string, format: date-time, nullable: true}
+        remind_sound: {$ref: '#/components/schemas/RemindSound'}
+
+    ExtractionRequest:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, description: 用户粘贴的原始文本；纯空白 → 400 TEXT_EMPTY；> 5000 字 → 400 TEXT_TOO_LONG}
+        source: {$ref: '#/components/schemas/TaskSource'}
+
+    ExtractionPreview:
+      type: object
+      required: [preview_id, tasks, message]
+      properties:
+        preview_id: {type: string, nullable: true, description: 识别到任务时非空；无任务时为 null}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/PreviewTask'}
+        message:
+          type: string
+          nullable: true
+          example: 没有识别到任务
+
+    PreviewConfirmRequest:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/PreviewTask'}
+          description: 确认前用户可编辑字段；条数须与预览一致
+
+    PreviewConfirmResponse:
+      type: object
+      required: [preview_id, tasks, idempotent_replay]
+      properties:
+        preview_id: {type: string}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+        idempotent_replay:
+          type: boolean
+          description: true = 重复确认，本次未新增任务
+
+    PreviewCancelResponse:
+      type: object
+      required: [preview_id, status]
+      properties:
+        preview_id: {type: string}
+        status: {type: string, enum: [已取消]}
+
+    TodayView:
+      type: object
+      required: [date, items]
+      properties:
+        date: {type: string, format: date}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+
+    WeekView:
+      type: object
+      required: [week_start, week_end, items]
+      properties:
+        week_start: {type: string, format: date-time}
+        week_end: {type: string, format: date-time}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+
+    TaskListView:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+
+    AlarmView:
+      type: object
+      required: [with_reminder, without_reminder]
+      properties:
+        with_reminder:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+        without_reminder:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+
+    TimelineTask:
+      type: object
+      required: [id, title, due_at, status, category, priority]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        due_at: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+
+    TimelineLane:
+      type: object
+      required: [kind, title, tasks]
+      properties:
+        kind: {type: string, enum: [goal, single]}
+        goal_id: {type: integer, nullable: true}
+        title: {type: string, example: 单件任务}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/TimelineTask'}
+
+    TimelineResponse:
+      type: object
+      required: [from, to, lanes]
+      properties:
+        from: {type: string, format: date-time, nullable: true}
+        to: {type: string, format: date-time, nullable: true}
+        lanes:
+          type: array
+          items: {$ref: '#/components/schemas/TimelineLane'}
+
+    Milestone:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string}
+        due_at: {type: string, format: date-time, nullable: true}
+        acceptance: {type: string, nullable: true}
+
+    Goal:
+      type: object
+      required: [id, title, background, deadline, milestones, status, created_at, updated_at]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        background: {type: string}
+        deadline: {type: string, format: date-time}
+        milestones:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/Milestone'}
+        status: {type: string, enum: [进行中, 已完成, 已放弃]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+
+    GoalSummary:
+      type: object
+      required: [id, title, deadline, status, task_count, updated_at]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        deadline: {type: string, format: date-time}
+        status: {type: string, enum: [进行中, 已完成, 已放弃]}
+        task_count: {type: integer}
+        updated_at: {type: string, format: date-time}
+
+    GoalDetail:
+      allOf:
+        - $ref: '#/components/schemas/Goal'
+        - type: object
+          required: [tasks]
+          properties:
+            tasks:
+              type: array
+              items: {$ref: '#/components/schemas/Task'}
+
+    GoalSession:
+      type: object
+      required: [id, status, created_at, updated_at]
+      properties:
+        id: {type: string}
+        title: {type: string, nullable: true}
+        goal_id: {type: integer, nullable: true}
+        status: {type: string, enum: [进行中, 已确认, 已取消]}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+
+    GoalMessage:
+      type: object
+      required: [role, content, created_at]
+      properties:
+        role: {type: string, enum: [user, assistant]}
+        content: {type: string}
+        created_at: {type: string, format: date-time}
+
+    GoalPreview:
+      type: object
+      properties:
+        goal_title: {type: string}
+        background: {type: string}
+        deadline: {type: string, format: date-time}
+        milestones:
+          type: array
+          items: {$ref: '#/components/schemas/Milestone'}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/PreviewTask'}
+
+    GoalSessionDetail:
+      allOf:
+        - $ref: '#/components/schemas/GoalSession'
+        - type: object
+          required: [messages, pending_preview, resume_summary]
+          properties:
+            messages:
+              type: array
+              items: {$ref: '#/components/schemas/GoalMessage'}
+            pending_preview: {$ref: '#/components/schemas/GoalPreview'}
+            resume_summary: {type: string, nullable: true}
+
+    GoalMessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 2000}
+
+    GoalConfirmRequest:
+      type: object
+      required: [approved]
+      properties:
+        approved: {type: boolean}
+
+    GoalConfirmResponse:
+      type: object
+      required: [written, session_status]
+      properties:
+        written: {type: boolean}
+        goal: {$ref: '#/components/schemas/Goal'}
+        tasks:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
+        session_status: {type: string, enum: [已确认, 已取消]}
+
+    TaskBrief:
+      type: object
+      required: [id, title, status]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        due_at: {type: string, format: date-time, nullable: true}
+        status: {$ref: '#/components/schemas/TaskStatus'}
+
+    ReportResponse:
+      type: object
+      required: [period, start, end, completed, overdue_open, in_progress]
+      properties:
+        period: {type: string, enum: [day, week]}
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time}
+        completed:
+          type: array
+          items: {$ref: '#/components/schemas/TaskBrief'}
+        overdue_open:
+          type: array
+          items: {$ref: '#/components/schemas/TaskBrief'}
+        in_progress:
+          type: array
+          items: {$ref: '#/components/schemas/TaskBrief'}
+
+    RecommendationItem:
+      type: object
+      required: [id, title, priority, category]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        due_at: {type: string, format: date-time, nullable: true}
+        priority: {$ref: '#/components/schemas/TaskPriority'}
+        category: {$ref: '#/components/schemas/TaskCategory'}
+        reason: {type: string, nullable: true}
+
+    RecommendationResponse:
+      type: object
+      required: [items, message]
+      properties:
+        items:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/RecommendationItem'}
+        message:
+          type: string
+          nullable: true
+          example: 今天没有学习 / 工作类任务
+
+    DashboardMetrics:
+      type: object
+      required: [calls, tokens_total, avg_duration_ms, tool_failure_rate, fallback_count]
+      properties:
+        calls: {type: integer}
+        tokens_total: {type: integer}
+        avg_duration_ms: {type: number}
+        tool_failure_rate:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: 工具调用失败数 / 工具调用总数；无工具调用时为 0
+        fallback_count: {type: integer}
+
+    RunType:
+      type: string
+      enum: [抽取, 分解, 后续, 排序, 周报, 日报, 资料库问答, 其他]
+
+    RunLog:
+      type: object
+      required: [id, created_at, run_type, input_summary, tokens_in, tokens_out, tokens_total, duration_ms, model, is_fallback, result]
+      properties:
+        id: {type: integer}
+        created_at: {type: string, format: date-time}
+        run_type: {$ref: '#/components/schemas/RunType'}
+        input_summary: {type: string}
+        tool_calls:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              tool: {type: string}
+              ok: {type: boolean}
+        tokens_in: {type: integer}
+        tokens_out: {type: integer}
+        tokens_total: {type: integer}
+        duration_ms: {type: integer}
+        model: {type: string}
+        is_fallback: {type: boolean}
+        result: {type: string, enum: [成功, 失败, 失败后有降级]}
+        error_summary: {type: string, nullable: true}
+
+    RunLogList:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RunLog'}
+
+    Library:
+      type: object
+      required: [id, name, created_at, document_count]
+      properties:
+        id: {type: integer}
+        name: {type: string, minLength: 1, maxLength: 30}
+        created_at: {type: string, format: date-time}
+        document_count: {type: integer}
+
+    LibraryCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 30}
+
+    Document:
+      type: object
+      required: [id, library_id, filename, file_type, size_bytes, status, uploaded_at]
+      properties:
+        id: {type: integer}
+        library_id: {type: integer}
+        filename: {type: string}
+        file_type: {type: string, enum: [pdf, docx, md, txt]}
+        size_bytes: {type: integer, maximum: 20971520}
+        status: {type: string, enum: [待解析, 已就绪, 失败]}
+        error: {type: string, nullable: true}
+        uploaded_at: {type: string, format: date-time}
+
+    QARequest:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 500}
+
+    QASource:
+      type: object
+      required: [document_id, filename, chunk_index, content]
+      properties:
+        document_id: {type: integer}
+        filename: {type: string}
+        chunk_index: {type: integer}
+        content: {type: string}
+
+    QAResponse:
+      type: object
+      required: [answer, no_hit, sources]
+      properties:
+        answer: {type: string}
+        no_hit: {type: boolean}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/QASource'}
+
+    Settings:
+      type: object
+      required: [remind_lead_minutes, remind_sound_default]
+      properties:
+        remind_lead_minutes:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {type: integer, minimum: 1, maximum: 43200}
+          example: [1440, 60]
+        remind_sound_default: {$ref: '#/components/schemas/RemindSound'}
+
+    SettingsUpdate:
+      $ref: '#/components/schemas/Settings'
+
+    Preference:
+      type: object
+      required: [id, kind, content, created_at]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [作息, 提醒偏好, 其他]}
+        content: {type: string}
+        created_at: {type: string, format: date-time}
+
+    PreferenceCreate:
+      type: object
+      required: [kind, content]
+      properties:
+        kind: {type: string, enum: [作息, 提醒偏好, 其他]}
+        content: {type: string, minLength: 1, maxLength: 200}
+
+    PreferenceExtractRequest:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 500, example: "晚上 11 点后别提醒我"}
+
+    PreferenceCandidate:
+      type: object
+      required: [kind, content]
+      properties:
+        kind: {type: string, enum: [作息, 提醒偏好, 其他]}
+        content: {type: string, minLength: 1, maxLength: 200}
+
+    PreferenceExtractResponse:
+      type: object
+      required: [candidate, message]
+      properties:
+        candidate:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PreferenceCandidate'
+        message: {type: string}

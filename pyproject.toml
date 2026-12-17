@@ -1,0 +1,38 @@
+[project]
+name = "andy-v2"
+version = "0.1.0"
+description = "Andy V2 · 个人事务管家 Agent"
+requires-python = ">=3.14"
+
+# ---------------------------------------------------------------------------
+# lint + format：ruff（一个工具顶 lint 与 format）
+# 规则集：E/F（语法与错误）、I（import 排序）、B（bugbear）、UP（pyupgrade）
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+extend-exclude = [".venv", "docs", "smoke_llm.py"]  # smoke_llm.py：早期一次性冒烟脚本，不进工程门禁
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+# ---------------------------------------------------------------------------
+# 类型检查：mypy（宽松起步：不强制全量注解，但已注解的函数必须自洽）
+# ---------------------------------------------------------------------------
+[tool.mypy]
+files = ["app"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+
+# ---------------------------------------------------------------------------
+# 测试：pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+python_files = ["test_*.py"]

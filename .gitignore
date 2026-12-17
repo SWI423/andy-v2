@@ -1,0 +1,34 @@
+# ---- 虚拟环境 ----
+.venv/
+venv/
+env/
+
+# ---- Python 缓存 ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ---- 密钥与本地配置（绝对不能提交）----
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# ---- 数据与产物 ----
+*.db
+*.sqlite3
+*.sqlite
+logs/
+*.log
+data/
+dist/
+build/
+
+# ---- 编辑器 ----
+.vscode/
+.idea/
+.DS_Store

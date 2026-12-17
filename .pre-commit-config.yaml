@@ -1,0 +1,33 @@
+# 提交前门禁（必须真阻断）：格式 + lint + 类型检查
+# 用法：pre-commit install  # 安装钩子后每次 git commit 自动运行
+#       pre-commit run --all-files  # 手动全量跑
+# 说明：pytest 放在 CI 与任务卡 DoD 中运行（本地：pytest -q）
+
+default_language_version:
+  python: python3.14
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.12.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.16.0
+    hooks:
+      - id: mypy
+        args: [--config-file=pyproject.toml]
+        pass_filenames: false
