@@ -1,0 +1,43 @@
+T01 证据：故意提交违规文件被 pre-commit 拦截
+时间：2026-12-18
+命令：git commit -m 'probe'（暂存 _precommit_probe.py：含未使用变量/缺空格/缺末尾换行）
+退出码：1
+
+----- pre-commit 输出 -----
+trim trailing whitespace.................................................Failed
+- hook id: trailing-whitespace
+- exit code: 1
+- files were modified by this hook
+
+Fixing _precommit_probe.py
+
+fix end of files.........................................................Passed
+check yaml...........................................(no files to check)Skipped
+check toml...........................................(no files to check)Skipped
+check for added large files..............................................Passed
+detect private key.......................................................Passed
+ruff (legacy alias)......................................................Failed
+- hook id: ruff
+- exit code: 1
+- files were modified by this hook
+
+warning: Support for Python 3.14 is under development and may be unstable. Enable `preview` to remove this warning.
+_precommit_probe.py:3:5: F841 Local variable `unused` is assigned to but never used
+  |
+2 | def bad(  )->int:
+3 |     unused = 1
+  |     ^^^^^^ F841
+4 |     return 2
+  |
+  = help: Remove assignment to unused variable `unused`
+
+Found 2 errors (1 fixed, 1 remaining).
+No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+
+ruff format..............................................................Failed
+- hook id: ruff-format
+- files were modified by this hook
+
+1 file reformatted
+
+mypy.....................................................................Passed
