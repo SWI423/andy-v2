@@ -81,3 +81,93 @@ button.danger { color: var(--danger); border-color: #f0b4ae; }
 .fields dt { color: var(--muted); }
 .fields dd { margin: 0; }
 .note { white-space: pre-wrap; }
+
+/* G3：顶部标签、三视图卡片、时间轨 */
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 22px 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 8px 14px;
+  background: transparent;
+  color: var(--muted);
+}
+.tab.active {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 700;
+}
+.tab-panel { padding: 16px 22px; }
+.view-panel { max-width: 960px; }
+.view-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.view-head h2 { margin: 0; }
+.view-head button { margin-left: auto; }
+.card-list { display: grid; gap: 10px; }
+.task-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.task-card-head { display: flex; align-items: center; gap: 8px; }
+.task-title { font-size: 15px; }
+.badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #eef4fc;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.task-meta { display: flex; gap: 16px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.task-note { margin: 6px 0 0; white-space: pre-wrap; }
+.muted { color: var(--muted); }
+.filter-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 8px; }
+.filter-row label { margin: 0; font-weight: 600; }
+.filter-row input { width: auto; }
+.timeline-lanes { display: grid; gap: 12px; }
+.timeline-lane {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 10px;
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  background: #fff;
+}
+.lane-head { display: flex; flex-direction: column; gap: 4px; }
+.lane-title { word-break: break-word; }
+.lane-track {
+  position: relative;
+  min-height: 96px;
+  border-left: 2px solid var(--line);
+  margin-left: 4px;
+  overflow: hidden;
+}
+.lane-empty { display: inline-block; padding: 8px 12px; color: var(--muted); font-size: 12px; }
+.timeline-chip {
+  position: absolute;
+  transform: translateX(-50%);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: 1px solid #b8cdf0;
+  border-radius: 6px;
+  background: #eef4fc;
+  font-size: 12px;
+}

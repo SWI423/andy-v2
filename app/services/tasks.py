@@ -90,7 +90,7 @@ def _json_list(raw: str | None) -> list[Any]:
     return parsed if isinstance(parsed, list) else []
 
 
-def _task_out(session: Session, task: Task) -> dict[str, Any]:
+def task_to_out(session: Session, task: Task) -> dict[str, Any]:
     goal_ref: dict[str, Any] | None = None
     if task.goal_id is not None:
         goal = session.get(Goal, task.goal_id)
@@ -167,11 +167,11 @@ def create_task(session: Session, payload: TaskCreateRequest) -> dict[str, Any]:
     session.add(task)
     session.commit()
     session.refresh(task)
-    return _task_out(session, task)
+    return task_to_out(session, task)
 
 
 def get_task(session: Session, task_id: int) -> dict[str, Any]:
-    return _task_out(session, _get_task_or_404(session, task_id))
+    return task_to_out(session, _get_task_or_404(session, task_id))
 
 
 def _require_not_none(value: Any, field: str) -> Any:
@@ -184,7 +184,7 @@ def update_task(session: Session, task_id: int, payload: TaskUpdateRequest) -> d
     task = _get_task_or_404(session, task_id)
     provided = payload.model_fields_set
     if not provided:
-        return _task_out(session, task)
+        return task_to_out(session, task)
 
     data = payload.model_dump()
     changes: dict[str, Any] = {}
@@ -222,7 +222,7 @@ def update_task(session: Session, task_id: int, payload: TaskUpdateRequest) -> d
     task.updated_at = next_iso_after(task.updated_at)
     session.commit()
     session.refresh(task)
-    return _task_out(session, task)
+    return task_to_out(session, task)
 
 
 def delete_task(session: Session, task_id: int) -> None:

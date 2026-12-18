@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.errors import register_exception_handlers
 from app.api.health import router as health_router
 from app.api.tasks import router as tasks_router
+from app.api.views import router as views_router
 from app.db.session import init_db, make_engine, make_session_factory
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(tasks_router)
+    app.include_router(views_router)
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
