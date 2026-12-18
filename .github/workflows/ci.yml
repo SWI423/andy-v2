@@ -38,11 +38,7 @@ jobs:
           status=$?
           set -e
           if [ $status -ne 0 ]; then
-            {
-              echo "### pip-audit output"
-              echo '```'
-              cat audit.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            msg=$(tr -d '\r' < audit.log | tr '\n' ' ' | head -c 1000)
+            echo "::error title=pip-audit failed::$msg"
           fi
           exit $status
