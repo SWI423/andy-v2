@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Andy V2 · 任务面板</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Andy V2 · 任务</h1>
+      <span class="hint">手动录入与任务详情（G2）</span>
+    </header>
+
+    <main class="layout">
+      <section class="panel" aria-labelledby="create-title">
+        <h2 id="create-title">新建任务</h2>
+        <form id="create-form">
+          <label>任务名 <span class="req">*</span>
+            <input id="title" name="title" maxlength="200" placeholder="例如：高数作业" autocomplete="off" />
+          </label>
+          <label>截止时间
+            <input id="due_at" name="due_at" type="datetime-local" />
+          </label>
+          <div class="row">
+            <label>分类
+              <select id="category" name="category">
+                <option value="学习">学习</option>
+                <option value="生活">生活</option>
+                <option value="工作">工作</option>
+                <option value="其他" selected>其他</option>
+              </select>
+            </label>
+            <label>优先级
+              <select id="priority" name="priority">
+                <option value="高">高</option>
+                <option value="中" selected>中</option>
+                <option value="低">低</option>
+              </select>
+            </label>
+          </div>
+          <label>上次做到哪（可选）
+            <textarea id="create-note" rows="2" maxlength="200" placeholder="还没开始可留空"></textarea>
+          </label>
+          <button type="submit" class="primary">保存</button>
+          <p id="form-error" class="error" role="alert"></p>
+        </form>
+
+        <h3>本次新建</h3>
+        <ul id="task-list" class="task-list"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="detail-title">
+        <h2 id="detail-title">任务详情</h2>
+        <div id="detail-empty" class="empty">在左侧保存任务后，点列表里的任务查看详情。</div>
+        <div id="detail" hidden>
+          <h3 id="d-title"></h3>
+          <dl class="fields">
+            <dt>状态</dt><dd id="d-status"></dd>
+            <dt>截止时间</dt><dd id="d-due"></dd>
+            <dt>分类 / 优先级</dt><dd id="d-cat"></dd>
+            <dt>来源</dt><dd id="d-source"></dd>
+            <dt>标签</dt><dd id="d-tags"></dd>
+            <dt>提醒</dt><dd id="d-remind"></dd>
+            <dt>上次做到哪</dt><dd id="d-note" class="note"></dd>
+            <dt>创建 / 更新</dt><dd id="d-time"></dd>
+          </dl>
+
+          <div class="actions">
+            <button type="button" data-status="在做">开始做</button>
+            <button type="button" data-status="已提交">标记已提交</button>
+            <button type="button" data-status="已完成">标记完成</button>
+            <button type="button" id="reopen-btn" hidden>重新打开</button>
+            <button type="button" id="cancel-btn" class="danger">删除</button>
+          </div>
+
+          <label>更新「上次做到哪」 <span class="hint" id="note-count">0/160</span>
+            <textarea id="note-input" rows="2" maxlength="200" placeholder="还没记过"></textarea>
+          </label>
+          <button type="button" id="save-note-btn" class="primary">保存进度</button>
+          <p id="detail-error" class="error" role="alert"></p>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
