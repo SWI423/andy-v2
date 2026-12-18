@@ -7,8 +7,6 @@
     week: { url: "/api/views/week", list: "week-list", empty: "week-empty", meta: "week-meta", error: "week-error" },
     overdue: { url: "/api/views/overdue", list: "overdue-list", empty: "overdue-empty", meta: "overdue-meta", error: "overdue-error" },
   };
-  const NOTE_LIMIT = 40;
-
   function showError(id, message) {
     document.getElementById(id).textContent = message || "";
   }
@@ -17,16 +15,31 @@
     return iso ? iso.slice(0, 16).replace("T", " ") : "未设置";
   }
 
-  function truncateNote(note) {
-    if (!note) return "还没记过";
-    return note.length > NOTE_LIMIT ? `${note.slice(0, NOTE_LIMIT)}…` : note;
-  }
-
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
+  }
+
+  function appendNote(card, note) {
+    const p = el("p", note ? "task-note" : "task-note muted", note || "还没记过");
+    if (note) {
+      p.classList.add("is-clamped");
+      card.appendChild(p);
+      if (note.length > 40) {
+        const toggle = el("button", "note-toggle", "展开全文");
+        toggle.type = "button";
+        toggle.addEventListener("click", () => {
+          const expanded = p.classList.toggle("is-expanded");
+          p.classList.toggle("is-clamped", !expanded);
+          toggle.textContent = expanded ? "收起" : "展开全文";
+        });
+        card.appendChild(toggle);
+      }
+    } else {
+      card.appendChild(p);
+    }
   }
 
   function renderCard(task) {
@@ -41,10 +54,7 @@
     meta.appendChild(el("span", "", `${task.category} / ${task.priority}`));
     card.appendChild(meta);
 
-    const noteText = truncateNote(task.progress_note);
-    const note = el("p", task.progress_note ? "task-note" : "task-note muted", noteText);
-    if (task.progress_note) note.title = task.progress_note;
-    card.appendChild(note);
+    appendNote(card, task.progress_note);
     return card;
   }
 

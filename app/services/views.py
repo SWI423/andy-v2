@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
@@ -108,6 +109,32 @@ def _timeline_task(task: Task) -> dict[str, Any]:
     }
 
 
+def _optional_text(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _goal_milestones(goal: Goal) -> list[dict[str, Any]]:
+    """把 goal.milestones JSON 转成时间轨用的阶段列表；旧数据/坏数据容错为 []。"""
+    try:
+        raw = json.loads(goal.milestones) if goal.milestones else []
+    except TypeError, ValueError:
+        return []
+    if not isinstance(raw, list):
+        return []
+    phases: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        phases.append(
+            {
+                "title": str(item.get("title", "")),
+                "start_at": _optional_text(item.get("start_at")),
+                "due_at": _optional_text(item.get("due_at")),
+            }
+        )
+    return phases
+
+
 def get_timeline(
     session: Session, from_text: str | None = None, to_text: str | None = None
 ) -> dict[str, Any]:
@@ -138,6 +165,8 @@ def get_timeline(
             "kind": "goal",
             "goal_id": goal.id,
             "title": goal.title,
+            "deadline": goal.deadline,
+            "milestones": _goal_milestones(goal),
             "tasks": [_timeline_task(task) for task in by_goal[goal.id]],
         }
         for goal in goals

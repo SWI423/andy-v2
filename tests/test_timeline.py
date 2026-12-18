@@ -17,13 +17,13 @@ def _connect(db_file: Path) -> sqlite3.Connection:
     return conn
 
 
-def _insert_goal(db_file: Path, title: str) -> int:
+def _insert_goal(db_file: Path, title: str, milestones: str = "[]") -> int:
     conn = _connect(db_file)
     try:
         cur = conn.execute(
             "INSERT INTO goal (title, background, deadline, milestones, status, created_at, "
-            "updated_at) VALUES (?, '背景', '2026-12-31T23:59:00+08:00', '[]', '进行中', ?, ?)",
-            (title, STAMP, STAMP),
+            "updated_at) VALUES (?, '背景', '2026-12-31T23:59:00+08:00', ?, '进行中', ?, ?)",
+            (title, milestones, STAMP, STAMP),
         )
         conn.commit()
         assert cur.lastrowid is not None
@@ -185,6 +185,60 @@ def test_timeline_from_to_closed_interval__C_L2(api: tuple[TestClient, Path]) ->
     full = client.get("/api/timeline")
     assert full.json()["from"] is None and full.json()["to"] is None
     assert _lane_ids(full.json()["lanes"][-1]) == ids
+
+
+def test_timeline_goal_lane_milestones__C_L5(api: tuple[TestClient, Path]) -> None:
+    client, db_file = api
+    milestones = (
+        '[{"title": "阶段一 · 基础", "start_at": "2026-12-15T00:00:00+08:00", '
+        '"due_at": "2026-12-21T23:59:00+08:00", "acceptance": "完成基础题"}, '
+        '{"title": "阶段二 · 冲刺", "start_at": "2026-12-22T00:00:00+08:00", '
+        '"due_at": "2026-12-31T23:59:00+08:00"}]'
+    )
+    goal = _insert_goal(db_file, "备战蓝桥杯", milestones=milestones)
+    task = _insert_task(db_file, due_at="2026-12-20T10:00:00+08:00", goal_id=goal)
+
+    body = client.get("/api/timeline").json()
+    lane = body["lanes"][0]
+    assert lane["goal_id"] == goal
+    assert lane["deadline"] == "2026-12-31T23:59:00+08:00"
+    assert lane["milestones"] == [
+        {
+            "title": "阶段一 · 基础",
+            "start_at": "2026-12-15T00:00:00+08:00",
+            "due_at": "2026-12-21T23:59:00+08:00",
+        },
+        {
+            "title": "阶段二 · 冲刺",
+            "start_at": "2026-12-22T00:00:00+08:00",
+            "due_at": "2026-12-31T23:59:00+08:00",
+        },
+    ]
+    assert _lane_ids(lane) == [task]
+    assert "deadline" not in body["lanes"][-1]
+    assert "milestones" not in body["lanes"][-1]
+
+
+def test_timeline_goal_milestone_legacy__C_L6(api: tuple[TestClient, Path]) -> None:
+    client, db_file = api
+    goal = _insert_goal(db_file, "旧目标", milestones='[{"title": "阶段一"}]')
+
+    body = client.get("/api/timeline").json()
+    lane = body["lanes"][0]
+    assert lane["goal_id"] == goal
+    assert lane["milestones"] == [{"title": "阶段一", "start_at": None, "due_at": None}]
+
+
+def test_timeline_goal_without_milestones__C_L7(api: tuple[TestClient, Path]) -> None:
+    client, db_file = api
+    goal = _insert_goal(db_file, "空阶段目标", milestones="[]")
+    task = _insert_task(db_file, due_at="2026-12-20T10:00:00+08:00", goal_id=goal)
+
+    body = client.get("/api/timeline").json()
+    lane = body["lanes"][0]
+    assert lane["milestones"] == []
+    assert lane["deadline"] == "2026-12-31T23:59:00+08:00"
+    assert _lane_ids(lane) == [task]
 
 
 def test_timeline_empty_lanes__C_L3(api: tuple[TestClient, Path]) -> None:

@@ -29,7 +29,8 @@
               <input id="title" name="title" maxlength="200" placeholder="例如：高数作业" autocomplete="off" />
             </label>
             <label>截止时间
-              <input id="due_at" name="due_at" type="datetime-local" />
+              <input id="due_at" name="due_at" type="text" data-datetime-picker readonly
+                placeholder="点击选择日期时间" autocomplete="off" />
             </label>
             <div class="row">
               <label>分类
@@ -139,17 +140,42 @@
           <span class="hint" id="timeline-meta">按截止时间定位，只读</span>
         </div>
         <form id="timeline-filter" class="filter-row">
-          <label>从 <input type="datetime-local" id="timeline-from" /></label>
-          <label>到 <input type="datetime-local" id="timeline-to" /></label>
+          <label>从 <input type="text" id="timeline-from" data-datetime-picker readonly
+            placeholder="不限" autocomplete="off" /></label>
+          <label>到 <input type="text" id="timeline-to" data-datetime-picker readonly
+            placeholder="不限" autocomplete="off" /></label>
           <button type="submit" class="primary">应用筛选</button>
           <button type="button" id="timeline-clear">清除</button>
+          <div class="range-presets" role="group" aria-label="快速选择时间范围">
+            <button type="button" data-range="week">本周</button>
+            <button type="button" data-range="month">本月</button>
+            <button type="button" data-range="all">全部</button>
+          </div>
         </form>
+        <div class="timeline-legend" aria-label="状态图例">
+          <span class="legend-item"><i class="legend-dot"></i>未开始</span>
+          <span class="legend-item"><i class="legend-dot doing"></i>在做</span>
+          <span class="legend-item"><i class="legend-dot submitted"></i>已提交</span>
+          <span class="legend-item"><i class="legend-dot done"></i>已完成</span>
+          <span class="legend-item"><i class="legend-dot overdue"></i>逾期</span>
+        </div>
         <p id="timeline-error" class="error" role="alert"></p>
-        <div id="timeline-lanes" class="timeline-lanes"></div>
+        <div id="timeline-lanes" class="timeline-board"></div>
       </div>
     </section>
 
+    <aside id="task-drawer" class="drawer" hidden aria-label="任务只读详情">
+      <div class="drawer-top">
+        <span class="d-goal" id="drawer-goal"></span>
+        <button type="button" class="drawer-close" id="drawer-close" aria-label="关闭详情">×</button>
+      </div>
+      <div class="drawer-body">
+        <div id="drawer-content"></div>
+      </div>
+    </aside>
+
     <script src="/static/app.js"></script>
+    <script src="/static/datetime-picker.js"></script>
     <script src="/static/views.js"></script>
     <script src="/static/timeline.js"></script>
   </body>

@@ -253,9 +253,40 @@ def test_views_route_assets__AC_20_21(api: tuple[TestClient, Path]) -> None:
         assert label in html
     views_js = client.get("/static/views.js")
     assert views_js.status_code == 200
-    for snippet in ("还没记过", "slice", "…"):
+    for snippet in ("还没记过", "展开全文", "is-clamped"):
         assert snippet in views_js.text
     timeline_js = client.get("/static/timeline.js")
     assert timeline_js.status_code == 200
     assert "/api/timeline" in timeline_js.text
     assert "暂无任务" in timeline_js.text
+
+
+def test_g35_datetime_picker_assets__C_UI1(api: tuple[TestClient, Path]) -> None:
+    client, _ = api
+    html = client.get("/").text
+    assert 'type="datetime-local"' not in html
+    assert "/static/datetime-picker.js" in html
+    assert html.count("data-datetime-picker") >= 3
+
+    picker_js = client.get("/static/datetime-picker.js")
+    assert picker_js.status_code == 200
+    for snippet in ("选择日期与时间", "clock-face", "YYYY-MM-DD", "24 小时制"):
+        assert snippet in picker_js.text
+
+
+def test_g35_timeline_assets__C_UI2(api: tuple[TestClient, Path]) -> None:
+    client, _ = api
+    timeline_js = client.get("/static/timeline.js")
+    assert timeline_js.status_code == 200
+    for snippet in ("/api/timeline", "暂无任务", "今天", "阶段", "timeline-label", "task-drawer"):
+        assert snippet in timeline_js.text
+
+    views_js = client.get("/static/views.js")
+    assert views_js.status_code == 200
+    assert "slice(0, 40)" not in views_js.text
+    assert "展开全文" in views_js.text
+
+    styles = client.get("/static/styles.css")
+    assert styles.status_code == 200
+    for snippet in ("--paper:", "--ink:", "--crimson:", "-webkit-line-clamp", ".drawer"):
+        assert snippet in styles.text
