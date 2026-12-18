@@ -34,10 +34,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          pip-audit -r requirements.txt 2>&1 | tee audit.log
+          python -m pip_audit -r requirements.txt 2>&1 | tee audit.log
           status=${PIPESTATUS[0]}
           if [ $status -ne 0 ]; then
-            msg=$(tail -n 40 audit.log | tr '\n' '%0A' | head -c 3000)
-            echo "::error title=pip-audit::$msg"
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < <(tail -n 30 audit.log)
           fi
           exit $status
