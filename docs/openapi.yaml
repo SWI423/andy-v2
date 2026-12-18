@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Andy V2 API（P3 契约）
-  version: 1.0.2-p3
+  version: 1.0.3-p3
   description: |
     Andy V2 个人事务管家 · 接口契约（P3 冻结版）。
     仅本机使用（http://127.0.0.1:8000），无鉴权。
@@ -1299,6 +1299,10 @@ components:
         kind: {type: string, enum: [goal, single]}
         goal_id: {type: integer, nullable: true}
         title: {type: string, example: 单件任务}
+        deadline: {type: string, format: date-time, nullable: true}
+        milestones:
+          type: array
+          items: {$ref: '#/components/schemas/Milestone'}
         tasks:
           type: array
           items: {$ref: '#/components/schemas/TimelineTask'}
@@ -1318,6 +1322,7 @@ components:
       required: [title]
       properties:
         title: {type: string}
+        start_at: {type: string, format: date-time, nullable: true}
         due_at: {type: string, format: date-time, nullable: true}
         acceptance: {type: string, nullable: true}
 
