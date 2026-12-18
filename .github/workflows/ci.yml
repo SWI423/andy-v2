@@ -34,11 +34,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          python -m pip_audit -r requirements.txt 2>&1 | tee audit.log
-          status=${PIPESTATUS[0]}
+          python -m pip_audit -r requirements.txt > audit.log 2>&1
+          status=$?
           set -e
           if [ $status -ne 0 ]; then
-            msg=$(tail -n 40 audit.log | tr '\n' ' ' | head -c 2500)
-            echo "::error::$msg"
+            {
+              echo "### pip-audit output"
+              echo '```'
+              cat audit.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit $status
