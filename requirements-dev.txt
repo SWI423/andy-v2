@@ -1,6 +1,6 @@
-# 开发工具依赖（P4 工程规范）。运行依赖由 T01 建 requirements.txt。
-ruff>=0.12.0
-mypy>=1.16.0
-pytest>=8.3.0
-pre-commit>=4.0.0
-pip-audit>=2.9.0
+# 开发工具依赖（P4 工程规范）。锁定版本保证本机与 CI 一致。
+ruff==0.17.7
+mypy==2.5.0
+pytest==9.2.0
+pre-commit==4.7.0
+pip-audit==2.10.1
