@@ -31,14 +31,4 @@ jobs:
         run: python -m pytest -q --tb=short
 
       - name: Dependency audit (block on known vulnerabilities)
-        shell: bash
-        run: |
-          set +e
-          python -m pip_audit -r requirements.txt > audit.log 2>&1
-          status=$?
-          set -e
-          if [ $status -ne 0 ]; then
-            msg=$(tr -d '\r' < audit.log | tr '\n' ' ' | tail -c 1200)
-            echo "::error title=pip-audit failed::$msg"
-          fi
-          exit $status
+        run: python -m pip_audit -r requirements.txt

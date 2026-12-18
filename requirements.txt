@@ -1,4 +1,4 @@
-# 运行依赖（P5-G1 起逐组追加；版本锁定为当前 .venv 实测版本）
+# Runtime dependencies (added per P5 group; versions pinned to tested local .venv)
 fastapi==0.168.1
 uvicorn==0.57.0
 sqlalchemy==2.1.10

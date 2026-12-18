@@ -1,4 +1,4 @@
-# 开发工具依赖（P4 工程规范）。锁定版本保证本机与 CI 一致。
+# Dev tool dependencies (P4); versions pinned so local and CI stay identical.
 ruff==0.17.7
 mypy==2.5.0
 pytest==9.2.0
