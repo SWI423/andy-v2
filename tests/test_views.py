@@ -249,11 +249,21 @@ def test_views_route_assets__AC_20_21(api: tuple[TestClient, Path]) -> None:
     index = client.get("/")
     assert index.status_code == 200
     html = index.text
-    for label in ("今日", "本周", "逾期", "时间轨", "今天没有任务"):
+    for label in (
+        "任务",
+        "今日",
+        "本周",
+        "逾期",
+        "时间轨",
+        "今天没有任务",
+        "本月",
+        "本年",
+        "自定义",
+    ):
         assert label in html
     views_js = client.get("/static/views.js")
     assert views_js.status_code == 200
-    for snippet in ("还没记过", "展开全文", "is-clamped"):
+    for snippet in ("andy:tab-shown", "today-stamp", "new-task-btn"):
         assert snippet in views_js.text
     timeline_js = client.get("/static/timeline.js")
     assert timeline_js.status_code == 200
@@ -278,15 +288,23 @@ def test_g35_timeline_assets__C_UI2(api: tuple[TestClient, Path]) -> None:
     client, _ = api
     timeline_js = client.get("/static/timeline.js")
     assert timeline_js.status_code == 200
-    for snippet in ("/api/timeline", "暂无任务", "今天", "阶段", "timeline-label", "task-drawer"):
+    for snippet in (
+        "/api/timeline",
+        "暂无任务",
+        "今天",
+        "阶段",
+        "timeline-label",
+        "task-drawer",
+        "本年",
+    ):
         assert snippet in timeline_js.text
 
     views_js = client.get("/static/views.js")
     assert views_js.status_code == 200
+    assert "andy:tab-shown" in views_js.text
     assert "slice(0, 40)" not in views_js.text
-    assert "展开全文" in views_js.text
 
     styles = client.get("/static/styles.css")
     assert styles.status_code == 200
-    for snippet in ("--paper:", "--ink:", "--crimson:", "-webkit-line-clamp", ".drawer"):
+    for snippet in ("--paper: #ffffff", "--ink:", "--crimson:", ".drawer", ".node", ".lbl"):
         assert snippet in styles.text

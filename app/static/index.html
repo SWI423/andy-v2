@@ -3,166 +3,152 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Andy V2 · 任务面板</title>
+    <title>Andy · 任务与时间轨</title>
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <h1>Andy V2 · 任务</h1>
-      <span class="hint">任务面板 / 今日 / 本周 / 逾期 / 时间轨</span>
-    </header>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="seal" aria-hidden="true">安</span>
+          <span class="wordmark">Andy</span>
+          <span class="brand-sep"></span>
+          <span class="brand-sub">任务 · 时间轨</span>
+        </div>
+        <div class="top-right">
+          <span class="today-stamp" id="today-stamp"></span>
+          <span class="clock" id="clock"></span>
+          <button class="btn-new" type="button" id="new-task-btn">＋ 新建任务</button>
+        </div>
+      </header>
 
-    <nav class="tabs" role="tablist" aria-label="页面切换">
-      <button type="button" class="tab active" data-tab="tasks" role="tab">任务</button>
-      <button type="button" class="tab" data-tab="today" role="tab">今日</button>
-      <button type="button" class="tab" data-tab="week" role="tab">本周</button>
-      <button type="button" class="tab" data-tab="overdue" role="tab">逾期</button>
-      <button type="button" class="tab" data-tab="timeline" role="tab">时间轨</button>
-    </nav>
-
-    <section id="tab-tasks" class="tab-panel">
-      <main class="layout">
-        <section class="panel" aria-labelledby="create-title">
-          <h2 id="create-title">新建任务</h2>
-          <form id="create-form">
-            <label>任务名 <span class="req">*</span>
-              <input id="title" name="title" maxlength="200" placeholder="例如：高数作业" autocomplete="off" />
-            </label>
-            <label>截止时间
-              <input id="due_at" name="due_at" type="text" data-datetime-picker readonly
-                placeholder="点击选择日期时间" autocomplete="off" />
-            </label>
-            <div class="row">
-              <label>分类
-                <select id="category" name="category">
-                  <option value="学习">学习</option>
-                  <option value="生活">生活</option>
-                  <option value="工作">工作</option>
-                  <option value="其他" selected>其他</option>
-                </select>
-              </label>
-              <label>优先级
-                <select id="priority" name="priority">
-                  <option value="高">高</option>
-                  <option value="中" selected>中</option>
-                  <option value="低">低</option>
-                </select>
-              </label>
-            </div>
-            <label>上次做到哪（可选）
-              <textarea id="create-note" rows="2" maxlength="200" placeholder="还没开始可留空"></textarea>
-            </label>
-            <button type="submit" class="primary">保存</button>
-            <p id="form-error" class="error" role="alert"></p>
-          </form>
-
-          <h3>本次新建</h3>
-          <ul id="task-list" class="task-list"></ul>
-        </section>
-
-        <section class="panel" aria-labelledby="detail-title">
-          <h2 id="detail-title">任务详情</h2>
-          <div id="detail-empty" class="empty">在左侧保存任务后，点列表里的任务查看详情。</div>
-          <div id="detail" hidden>
-            <h3 id="d-title"></h3>
-            <dl class="fields">
-              <dt>状态</dt><dd id="d-status"></dd>
-              <dt>截止时间</dt><dd id="d-due"></dd>
-              <dt>分类 / 优先级</dt><dd id="d-cat"></dd>
-              <dt>来源</dt><dd id="d-source"></dd>
-              <dt>标签</dt><dd id="d-tags"></dd>
-              <dt>提醒</dt><dd id="d-remind"></dd>
-              <dt>上次做到哪</dt><dd id="d-note" class="note"></dd>
-              <dt>创建 / 更新</dt><dd id="d-time"></dd>
-            </dl>
-
-            <div class="actions">
-              <button type="button" data-status="在做">开始做</button>
-              <button type="button" data-status="已提交">标记已提交</button>
-              <button type="button" data-status="已完成">标记完成</button>
-              <button type="button" id="reopen-btn" hidden>重新打开</button>
-              <button type="button" id="cancel-btn" class="danger">删除</button>
-            </div>
-
-            <label>更新「上次做到哪」 <span class="hint" id="note-count">0/160</span>
-              <textarea id="note-input" rows="2" maxlength="200" placeholder="还没记过"></textarea>
-            </label>
-            <button type="button" id="save-note-btn" class="primary">保存进度</button>
-            <p id="detail-error" class="error" role="alert"></p>
+      <nav class="viewbar" aria-label="页面切换">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-tab="tasks" role="tab">任务</button>
+          <button type="button" class="tab" data-tab="today" role="tab">今日</button>
+          <button type="button" class="tab" data-tab="week" role="tab">本周</button>
+          <button type="button" class="tab" data-tab="overdue" role="tab">
+            逾期<span class="tab-badge" id="overdue-badge" hidden></span>
+          </button>
+          <button type="button" class="tab" data-tab="timeline" role="tab">时间轨</button>
+        </div>
+        <div class="filters" id="timeline-filters" hidden>
+          <div class="range-presets" role="group" aria-label="时间跨度">
+            <button type="button" data-range="week">本周</button>
+            <button type="button" data-range="month">本月</button>
+            <button type="button" data-range="year">本年</button>
+            <button type="button" data-range="all">全部</button>
+            <button type="button" data-range="custom">自定义</button>
           </div>
-        </section>
-      </main>
-    </section>
-
-    <section id="tab-today" class="tab-panel" hidden>
-      <div class="panel view-panel">
-        <div class="view-head">
-          <h2>今日</h2>
-          <span class="hint" id="today-meta"></span>
-          <button type="button" data-refresh="today">刷新</button>
         </div>
-        <p id="today-error" class="error" role="alert"></p>
-        <div id="today-list" class="card-list"></div>
-        <div id="today-empty" class="empty" hidden>今天没有任务</div>
-      </div>
-    </section>
+      </nav>
 
-    <section id="tab-week" class="tab-panel" hidden>
-      <div class="panel view-panel">
-        <div class="view-head">
-          <h2>本周</h2>
-          <span class="hint" id="week-meta"></span>
-          <button type="button" data-refresh="week">刷新</button>
-        </div>
-        <p id="week-error" class="error" role="alert"></p>
-        <div id="week-list" class="card-list"></div>
-        <div id="week-empty" class="empty" hidden>本周没有任务</div>
-      </div>
-    </section>
+      <section id="tab-tasks" class="tab-panel">
+        <main class="layout task-layout">
+          <section class="panel" aria-labelledby="create-title">
+            <h2 id="create-title">新建任务</h2>
+            <form id="create-form">
+              <label>任务名 <span class="req">*</span>
+                <input id="title" name="title" maxlength="200" placeholder="例如：高数作业" autocomplete="off" />
+              </label>
+              <label>截止时间
+                <input id="due_at" name="due_at" type="text" data-datetime-picker readonly
+                  placeholder="点击选择日期时间" autocomplete="off" />
+              </label>
+              <div class="row">
+                <label>分类
+                  <select id="category" name="category">
+                    <option value="学习">学习</option>
+                    <option value="生活">生活</option>
+                    <option value="工作">工作</option>
+                    <option value="其他" selected>其他</option>
+                  </select>
+                </label>
+                <label>优先级
+                  <select id="priority" name="priority">
+                    <option value="高">高</option>
+                    <option value="中" selected>中</option>
+                    <option value="低">低</option>
+                  </select>
+                </label>
+              </div>
+              <label>上次做到哪（可选）
+                <textarea id="create-note" rows="2" maxlength="200" placeholder="还没开始可留空"></textarea>
+              </label>
+              <button type="submit" class="primary">保存</button>
+              <p id="form-error" class="error" role="alert"></p>
+            </form>
 
-    <section id="tab-overdue" class="tab-panel" hidden>
-      <div class="panel view-panel">
-        <div class="view-head">
-          <h2>逾期</h2>
-          <span class="hint" id="overdue-meta"></span>
-          <button type="button" data-refresh="overdue">刷新</button>
-        </div>
-        <p id="overdue-error" class="error" role="alert"></p>
-        <div id="overdue-list" class="card-list"></div>
-        <div id="overdue-empty" class="empty" hidden>没有逾期的任务</div>
-      </div>
-    </section>
+            <h3>本次新建</h3>
+            <ul id="task-list" class="task-list"></ul>
+          </section>
 
-    <section id="tab-timeline" class="tab-panel" hidden>
-      <div class="panel view-panel">
-        <div class="view-head">
-          <h2>时间轨</h2>
-          <span class="hint" id="timeline-meta">按截止时间定位，只读</span>
+          <section class="panel" aria-labelledby="detail-title">
+            <h2 id="detail-title">任务详情</h2>
+            <div id="detail-empty" class="empty">在左侧保存任务后，点列表里的任务查看详情。</div>
+            <div id="detail" hidden>
+              <h3 id="d-title"></h3>
+              <dl class="fields">
+                <dt>状态</dt><dd id="d-status"></dd>
+                <dt>截止时间</dt><dd id="d-due"></dd>
+                <dt>分类 / 优先级</dt><dd id="d-cat"></dd>
+                <dt>来源</dt><dd id="d-source"></dd>
+                <dt>标签</dt><dd id="d-tags"></dd>
+                <dt>提醒</dt><dd id="d-remind"></dd>
+                <dt>上次做到哪</dt><dd id="d-note" class="note"></dd>
+                <dt>创建 / 更新</dt><dd id="d-time"></dd>
+              </dl>
+
+              <div class="actions">
+                <button type="button" data-status="在做">开始做</button>
+                <button type="button" data-status="已提交">标记已提交</button>
+                <button type="button" data-status="已完成">标记完成</button>
+                <button type="button" id="reopen-btn" hidden>重新打开</button>
+                <button type="button" id="cancel-btn" class="danger">删除</button>
+              </div>
+
+              <label>更新「上次做到哪」 <span class="hint" id="note-count">0/160</span>
+                <textarea id="note-input" rows="2" maxlength="200" placeholder="还没记过"></textarea>
+              </label>
+              <button type="button" id="save-note-btn" class="primary">保存进度</button>
+              <p id="detail-error" class="error" role="alert"></p>
+            </div>
+          </section>
+        </main>
+      </section>
+
+      <section id="tab-today" class="tab-panel timeline-panel" hidden>
+        <div id="timeline-today" class="timeline-stage">
+          <div class="empty">今天没有任务</div>
         </div>
-        <form id="timeline-filter" class="filter-row">
+      </section>
+
+      <section id="tab-week" class="tab-panel timeline-panel" hidden>
+        <div id="timeline-week" class="timeline-stage">
+          <div class="empty">本周没有任务</div>
+        </div>
+      </section>
+
+      <section id="tab-overdue" class="tab-panel timeline-panel" hidden>
+        <div id="timeline-overdue" class="timeline-stage">
+          <div class="empty">没有逾期的任务</div>
+        </div>
+      </section>
+
+      <section id="tab-timeline" class="tab-panel timeline-panel" hidden>
+        <form id="timeline-filter" class="custom-range" hidden>
           <label>从 <input type="text" id="timeline-from" data-datetime-picker readonly
             placeholder="不限" autocomplete="off" /></label>
           <label>到 <input type="text" id="timeline-to" data-datetime-picker readonly
             placeholder="不限" autocomplete="off" /></label>
-          <button type="submit" class="primary">应用筛选</button>
-          <button type="button" id="timeline-clear">清除</button>
-          <div class="range-presets" role="group" aria-label="快速选择时间范围">
-            <button type="button" data-range="week">本周</button>
-            <button type="button" data-range="month">本月</button>
-            <button type="button" data-range="all">全部</button>
-          </div>
+          <button type="submit" class="primary">应用</button>
+          <button type="button" id="timeline-cancel">收起</button>
         </form>
-        <div class="timeline-legend" aria-label="状态图例">
-          <span class="legend-item"><i class="legend-dot"></i>未开始</span>
-          <span class="legend-item"><i class="legend-dot doing"></i>在做</span>
-          <span class="legend-item"><i class="legend-dot submitted"></i>已提交</span>
-          <span class="legend-item"><i class="legend-dot done"></i>已完成</span>
-          <span class="legend-item"><i class="legend-dot overdue"></i>逾期</span>
+        <div id="timeline-all" class="timeline-stage">
+          <div class="empty">正在加载时间轨…</div>
         </div>
-        <p id="timeline-error" class="error" role="alert"></p>
-        <div id="timeline-lanes" class="timeline-board"></div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <aside id="task-drawer" class="drawer" hidden aria-label="任务只读详情">
       <div class="drawer-top">
