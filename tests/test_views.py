@@ -254,6 +254,7 @@ def test_views_route_assets__AC_20_21(api: tuple[TestClient, Path]) -> None:
         "今日",
         "本周",
         "逾期",
+        "闹铃",
         "时间轨",
         "设置",
         "今天没有任务",

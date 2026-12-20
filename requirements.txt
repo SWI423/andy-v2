@@ -7,3 +7,4 @@ pydantic-settings==2.16.4
 openai==3.35.1
 openai-agents==0.27.0
 httpx==0.28.1
+winotify==1.1.0

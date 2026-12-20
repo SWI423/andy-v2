@@ -9,6 +9,12 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 
+@pytest.fixture(autouse=True)
+def _disable_scheduler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """普通测试不启动进程内调度器（测试用固定时钟直接调用 run_once）。"""
+    monkeypatch.setenv("ANDY_SCHEDULER_ENABLED", "0")
+
+
 @pytest.fixture
 def db_path(tmp_path: Path) -> Path:
     return tmp_path / "test_andy.db"

@@ -108,6 +108,8 @@
     };
     const due = $("due_at").value;
     if (due) payload.due_at = due;
+    const remindAt = $("remind_at").value;
+    if (!due && remindAt) payload.remind_at = remindAt;
     const note = $("create-note").value;
     if (note) payload.progress_note = note;
     try {

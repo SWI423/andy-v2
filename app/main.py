@@ -17,6 +17,7 @@ from app.api.settings import router as settings_router
 from app.api.tasks import router as tasks_router
 from app.api.views import router as views_router
 from app.db.session import init_db, make_engine, make_session_factory
+from app.services.scheduler import ReminderScheduler, scheduler_enabled
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -26,9 +27,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     init_db()
     engine = make_engine()
     app.state.session_factory = make_session_factory(engine)
+    scheduler: ReminderScheduler | None = None
+    if scheduler_enabled():
+        scheduler = ReminderScheduler(app.state.session_factory)
+        scheduler.start()
+        app.state.scheduler = scheduler
     try:
         yield
     finally:
+        if scheduler is not None:
+            await scheduler.stop()
         engine.dispose()
 
 

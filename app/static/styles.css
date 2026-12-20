@@ -1026,3 +1026,111 @@ button.danger { color: var(--crimson); border-color: #efb8b0; }
   .extract-row { flex-direction: column; }
   .extract-side { flex-direction: row; align-items: center; }
 }
+
+/* ---------- G5 闹铃视图 ---------- */
+.alarm-shell { padding: 28px 0 48px; }
+.alarm-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.alarm-head h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.01em; }
+.alarm-head p { margin: 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.alarm-guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 18px;
+  padding: 11px 14px;
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--ochre);
+  border-radius: 7px;
+  background: #fafaf8;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.alarm-guide strong { color: var(--ink); font-weight: 700; }
+.alarm-editor {
+  margin-bottom: 20px;
+  padding: 16px;
+  max-width: 680px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: #fafaf8;
+}
+.alarm-editor[hidden] { display: none; }
+.alarm-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.alarm-editor-head h2 { margin: 4px 0 0; font-size: 17px; line-height: 1.45; }
+.alarm-editor .actions { margin: 10px 0 0; flex-wrap: wrap; }
+.alarm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+.alarm-card {
+  padding: 18px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.alarm-card h2 { margin: 0 0 4px; font-size: 17px; }
+.alarm-card .settings-card-head p { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.55; }
+.alarm-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.alarm-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: #fafaf8;
+}
+.alarm-item-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.alarm-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.alarm-item-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.alarm-item-status {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.alarm-item-meta { margin: 0; font-size: 12px; color: var(--ink-3); }
+.alarm-item-time {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.alarm-item-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.alarm-item-actions button { padding: 5px 9px; font-size: 12.5px; white-space: nowrap; }
+.danger-ghost { color: var(--crimson); border-color: rgba(217, 58, 43, 0.35); }
+.danger-ghost:hover { background: var(--crimson-soft); }
+@media (max-width: 900px) {
+  .alarm-grid { grid-template-columns: 1fr; }
+  .alarm-head { flex-direction: column; }
+  .alarm-item { flex-direction: column; }
+  .alarm-item-actions { flex-direction: row; }
+}

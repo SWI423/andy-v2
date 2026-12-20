@@ -29,6 +29,11 @@ def get_overdue_view(session: SessionDep) -> dict[str, Any]:
     return views_service.get_overdue_view(session)
 
 
+@router.get("/api/views/alarm")
+def get_alarm_view(session: SessionDep) -> dict[str, Any]:
+    return views_service.get_alarm_view(session)
+
+
 @router.get("/api/timeline")
 def get_timeline(
     session: SessionDep,

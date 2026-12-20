@@ -1,0 +1,208 @@
+/* Andy V2 · 闹铃视图（G5）：无截止任务的已设/未设提醒分组 + 补设一次性闹铃 */
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const state = {
+    taskId: null,
+    taskTitle: "",
+    hasReminder: false,
+    statusTimer: null,
+  };
+
+  async function request(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || "请求失败");
+    return data;
+  }
+
+  function formatDateTime(value) {
+    if (!value) return "未设置";
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(value);
+    return match
+      ? `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}`
+      : value;
+  }
+
+  function setStatus(message) {
+    const el = $("alarm-status");
+    if (!el) return;
+    el.textContent = message || "";
+    if (state.statusTimer) window.clearTimeout(state.statusTimer);
+    if (message) {
+      state.statusTimer = window.setTimeout(() => {
+        el.textContent = "";
+      }, 4000);
+    }
+  }
+
+  function showError(message) {
+    $("alarm-editor-error").textContent = message || "";
+  }
+
+  function closeEditor() {
+    $("alarm-editor").hidden = true;
+    showError("");
+    state.taskId = null;
+    state.taskTitle = "";
+    state.hasReminder = false;
+  }
+
+  function openEditor(task, hasReminder) {
+    state.taskId = task.id;
+    state.taskTitle = task.title;
+    state.hasReminder = hasReminder;
+    $("alarm-editor-title").textContent = `为「${task.title}」设置闹铃`;
+    $("alarm-remind-at").value = task.remind_at || "";
+    $("alarm-editor-clear").hidden = !task.remind_at;
+    showError("");
+    $("alarm-editor").hidden = false;
+    $("alarm-editor").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function setBusy(busy) {
+    $("alarm-editor-save").disabled = busy;
+    $("alarm-editor-clear").disabled = busy;
+    $("alarm-editor-save").textContent = busy ? "保存中…" : "保存闹铃";
+  }
+
+  async function patchRemindAt(payload) {
+    if (state.taskId === null) return;
+    setBusy(true);
+    try {
+      await request("PATCH", `/api/tasks/${state.taskId}`, payload);
+      closeEditor();
+      setStatus(payload.remind_at ? "已保存闹铃" : "已清除提醒");
+      await loadAlarm();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function buildItem(task, group) {
+    const item = document.createElement("article");
+    item.className = "alarm-item";
+    item.dataset.taskId = String(task.id);
+
+    const main = document.createElement("div");
+    main.className = "alarm-item-main";
+
+    const top = document.createElement("div");
+    top.className = "alarm-item-top";
+    const title = document.createElement("span");
+    title.className = "alarm-item-title";
+    title.textContent = task.title;
+    const status = document.createElement("span");
+    status.className = "alarm-item-status";
+    status.textContent = task.status;
+    top.append(title, status);
+
+    const meta = document.createElement("p");
+    meta.className = "alarm-item-meta";
+    meta.textContent = `${task.category} · 优先级${task.priority}`;
+
+    const time = document.createElement("p");
+    time.className = "alarm-item-time";
+    time.textContent = task.remind_at
+      ? `闹铃 ${formatDateTime(task.remind_at)}`
+      : "尚未设置闹铃";
+
+    main.append(top, meta, time);
+
+    const actions = document.createElement("div");
+    actions.className = "alarm-item-actions";
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "ghost-btn";
+    editBtn.textContent = group === "with" ? "修改提醒" : "设置提醒";
+    editBtn.addEventListener("click", () => openEditor(task, group === "with"));
+    actions.append(editBtn);
+
+    if (group === "with") {
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "ghost-btn danger-ghost";
+      clearBtn.textContent = "清除";
+      clearBtn.addEventListener("click", () => {
+        openEditor(task, true);
+        patchRemindAt({ remind_at: null });
+      });
+      actions.append(clearBtn);
+    }
+
+    item.append(main, actions);
+    return item;
+  }
+
+  function renderGroup(group, items) {
+    const list = $(`alarm-${group}-list`);
+    const empty = $(`alarm-${group}-empty`);
+    const count = $(`alarm-${group}-count`);
+    list.replaceChildren();
+    count.textContent = `${items.length} 条`;
+    empty.hidden = items.length > 0;
+    items.forEach((task) => list.appendChild(buildItem(task, group)));
+  }
+
+  async function loadAlarm() {
+    $("alarm-loading").hidden = false;
+    $("alarm-load-error").hidden = true;
+    $("alarm-content").hidden = true;
+    try {
+      const data = await request("GET", "/api/views/alarm");
+      renderGroup("with", Array.isArray(data.with_reminder) ? data.with_reminder : []);
+      renderGroup("without", Array.isArray(data.without_reminder) ? data.without_reminder : []);
+      $("alarm-content").hidden = false;
+    } catch (err) {
+      $("alarm-load-error-text").textContent = err.message || "加载闹铃失败";
+      $("alarm-load-error").hidden = false;
+    } finally {
+      $("alarm-loading").hidden = true;
+    }
+  }
+
+  function initGuide() {
+    const guide = $("alarm-guide-text");
+    if (!guide) return;
+    let text = guide.textContent || "";
+    if (!("Notification" in window)) {
+      text += " 当前浏览器不支持网页通知，请以 Windows 系统通知为准。";
+    } else if (window.Notification.permission === "denied") {
+      text += " 浏览器通知权限已被拒绝，请在浏览器站点设置里允许通知。";
+    } else if (window.Notification.permission === "default") {
+      text += " 首次使用建议允许浏览器通知，作为系统通知的补充。";
+    }
+    guide.textContent = text;
+  }
+
+  $("alarm-editor-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    showError("");
+    const value = $("alarm-remind-at").value;
+    if (!value) {
+      showError("请选择闹铃日期和时间");
+      return;
+    }
+    patchRemindAt({ remind_at: value });
+  });
+  $("alarm-editor-clear").addEventListener("click", () => patchRemindAt({ remind_at: null }));
+  $("alarm-editor-cancel").addEventListener("click", closeEditor);
+  $("alarm-editor-close").addEventListener("click", closeEditor);
+  $("alarm-retry").addEventListener("click", loadAlarm);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("alarm-editor").hidden) closeEditor();
+  });
+  window.addEventListener("andy:tab-shown", (event) => {
+    if (event.detail && event.detail.tab === "alarm") loadAlarm();
+  });
+
+  initGuide();
+})();

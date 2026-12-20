@@ -13,7 +13,7 @@
           <span class="seal" aria-hidden="true">安</span>
           <span class="wordmark">Andy</span>
           <span class="brand-sep"></span>
-          <span class="brand-sub">任务 · 时间轨 · 设置</span>
+          <span class="brand-sub">任务 · 闹铃 · 时间轨 · 设置</span>
         </div>
         <div class="top-right">
           <span class="today-stamp" id="today-stamp"></span>
@@ -29,6 +29,9 @@
           <button type="button" class="tab" data-tab="week" role="tab">本周</button>
           <button type="button" class="tab" data-tab="overdue" role="tab">
             逾期<span class="tab-badge" id="overdue-badge" hidden></span>
+          </button>
+          <button type="button" class="tab" data-tab="alarm" role="tab">
+            闹铃<span class="tab-badge" id="alarm-badge" hidden></span>
           </button>
           <button type="button" class="tab" data-tab="timeline" role="tab">时间轨</button>
           <button type="button" class="tab" data-tab="settings" role="tab">设置</button>
@@ -55,6 +58,11 @@
               <label>截止时间
                 <input id="due_at" name="due_at" type="text" data-datetime-picker readonly
                   placeholder="点击选择日期时间" autocomplete="off" />
+              </label>
+              <label>一次性闹铃（无截止时间时使用）
+                <input id="remind_at" name="remind_at" type="text" data-datetime-picker readonly
+                  placeholder="点击选择日期时间" autocomplete="off" />
+                <span class="hint">填了截止时间后，此项自动忽略；也可以在「闹铃」页补设</span>
               </label>
               <div class="row">
                 <label>分类
@@ -133,6 +141,76 @@
       <section id="tab-overdue" class="tab-panel timeline-panel" hidden>
         <div id="timeline-overdue" class="timeline-stage">
           <div class="empty">没有逾期的任务</div>
+        </div>
+      </section>
+
+      <section id="tab-alarm" class="tab-panel alarm-panel" hidden>
+        <div class="alarm-shell">
+          <div class="alarm-head">
+            <div>
+              <h1>闹铃</h1>
+              <p>没有截止时间的任务放这里：设了闹铃到点提醒一次，没设的可以在这里补上。</p>
+            </div>
+            <p id="alarm-status" class="settings-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="alarm-guide" class="alarm-guide" role="note">
+            <strong>收不到桌面通知？</strong>
+            <span id="alarm-guide-text">请检查 Windows「设置 → 系统 → 通知」是否允许 Python / Andy V2 发送通知。通知失败不会影响任务和视图。</span>
+          </div>
+
+          <section id="alarm-editor" class="alarm-editor" hidden aria-labelledby="alarm-editor-title">
+            <div class="alarm-editor-head">
+              <div>
+                <span class="hint">设置一次性闹铃</span>
+                <h2 id="alarm-editor-title"></h2>
+              </div>
+              <button type="button" id="alarm-editor-close" class="drawer-close" aria-label="关闭">×</button>
+            </div>
+            <form id="alarm-editor-form" novalidate>
+              <label>闹铃时间
+                <input id="alarm-remind-at" type="text" data-datetime-picker readonly
+                  placeholder="点击选择日期时间" autocomplete="off" />
+              </label>
+              <p id="alarm-editor-error" class="error" role="alert"></p>
+              <div class="actions">
+                <button type="submit" class="primary" id="alarm-editor-save">保存闹铃</button>
+                <button type="button" id="alarm-editor-clear" class="danger" hidden>清除闹铃</button>
+                <button type="button" id="alarm-editor-cancel">取消</button>
+              </div>
+            </form>
+          </section>
+
+          <div id="alarm-loading" class="empty" hidden>正在加载闹铃…</div>
+          <div id="alarm-load-error" class="settings-load-error" hidden>
+            <span id="alarm-load-error-text"></span>
+            <button type="button" id="alarm-retry">重试</button>
+          </div>
+          <div id="alarm-content" class="alarm-grid" hidden>
+            <section class="alarm-card" aria-labelledby="alarm-with-title">
+              <div class="settings-card-head">
+                <div>
+                  <h2 id="alarm-with-title">已设提醒</h2>
+                  <p>到点会弹一次系统通知，重启后不会重复响。</p>
+                </div>
+                <span class="settings-meta" id="alarm-with-count">0 条</span>
+              </div>
+              <div id="alarm-with-list" class="alarm-list"></div>
+              <div id="alarm-with-empty" class="empty pref-empty" hidden>还没有设闹铃的任务</div>
+            </section>
+
+            <section class="alarm-card" aria-labelledby="alarm-without-title">
+              <div class="settings-card-head">
+                <div>
+                  <h2 id="alarm-without-title">未设提醒</h2>
+                  <p>点「设置提醒」补一个一次性闹铃。</p>
+                </div>
+                <span class="settings-meta" id="alarm-without-count">0 条</span>
+              </div>
+              <div id="alarm-without-list" class="alarm-list"></div>
+              <div id="alarm-without-empty" class="empty pref-empty" hidden>所有任务都已设好闹铃</div>
+            </section>
+          </div>
         </div>
       </section>
 
@@ -298,5 +376,6 @@
     <script src="/static/views.js"></script>
     <script src="/static/timeline.js"></script>
     <script src="/static/settings.js"></script>
+    <script src="/static/alarm.js"></script>
   </body>
 </html>

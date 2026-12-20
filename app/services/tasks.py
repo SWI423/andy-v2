@@ -13,6 +13,7 @@ from app.api.errors import ApiError
 from app.core.timeutil import next_iso_after, now_iso
 from app.db.models import Goal, Task, TaskDependency
 from app.schemas.task import TaskCreateRequest, TaskUpdateRequest
+from app.services.settings import get_settings
 
 TZ_SHANGHAI = timezone(timedelta(hours=8))
 TITLE_MAX = 100
@@ -144,6 +145,11 @@ def create_task(session: Session, payload: TaskCreateRequest) -> dict[str, Any]:
     _ensure_goal_has_due(payload.goal_id, due_at)
     if due_at is not None:
         remind_at = None
+    remind_sound: str
+    if "remind_sound" in payload.model_fields_set:
+        remind_sound = payload.remind_sound
+    else:
+        remind_sound = str(get_settings(session)["remind_sound_default"])
 
     stamp = now_iso()
     task = Task(
@@ -160,7 +166,7 @@ def create_task(session: Session, payload: TaskCreateRequest) -> dict[str, Any]:
         goal_id=payload.goal_id,
         remind_at=remind_at,
         remind_leads=json.dumps(remind_leads) if remind_leads is not None else None,
-        remind_sound=payload.remind_sound,
+        remind_sound=remind_sound,
         created_at=stamp,
         updated_at=stamp,
     )

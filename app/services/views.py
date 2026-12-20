@@ -17,6 +17,7 @@ from app.services.tasks import parse_datetime_text, task_to_out
 
 CANCELLED = "已取消"
 OPEN_STATUSES = ("未开始", "在做")
+ALARM_HIDDEN_STATUSES = ("已完成", "已取消")
 SINGLE_LANE_TITLE = "单件任务"
 
 
@@ -96,6 +97,31 @@ def get_overdue_view(session: Session, now: datetime | None = None) -> dict[str,
         ],
     )
     return {"items": [task_to_out(session, task) for task in rows]}
+
+
+def get_alarm_view(session: Session) -> dict[str, Any]:
+    """闹铃视图：无截止且未取消的任务，按是否已设 remind_at 分两组。"""
+    rows = list(
+        session.scalars(
+            select(Task).where(
+                Task.due_at.is_(None),
+                Task.status.notin_(ALARM_HIDDEN_STATUSES),
+            )
+        )
+    )
+    with_reminder = sorted(
+        (task for task in rows if task.remind_at is not None),
+        key=lambda task: (task.remind_at or "", task.id),
+    )
+    without_reminder = sorted(
+        (task for task in rows if task.remind_at is None),
+        key=lambda task: task.id,
+        reverse=True,
+    )
+    return {
+        "with_reminder": [task_to_out(session, task) for task in with_reminder],
+        "without_reminder": [task_to_out(session, task) for task in without_reminder],
+    }
 
 
 def _timeline_task(task: Task) -> dict[str, Any]:
