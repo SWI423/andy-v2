@@ -115,6 +115,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_alarm ON reminder_record(task_id) 
 CREATE INDEX IF NOT EXISTS idx_reminder_task ON reminder_record(task_id);
 
 -- ---------------------------------------------------------------------------
+-- 5.1 提醒延后（交互弹窗「稍后再提醒」的持久化策略；由 M3/弹窗内部读写）
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS reminder_snooze (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id      INTEGER NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL CHECK (kind IN ('截止提前', '闹铃')),
+    lead_minutes INTEGER,
+    snooze_until TEXT NOT NULL,                               -- 下一次再弹的时刻（+08:00）
+    status       TEXT NOT NULL DEFAULT '待提醒' CHECK (status IN ('待提醒', '已提醒')),
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL,
+    CHECK (
+        (kind = '截止提前' AND lead_minutes IS NOT NULL) OR
+        (kind = '闹铃'     AND lead_minutes IS NULL)
+    )
+);
+
+CREATE INDEX IF NOT EXISTS idx_snooze_due  ON reminder_snooze(status, snooze_until);
+CREATE INDEX IF NOT EXISTS idx_snooze_task ON reminder_snooze(task_id);
+
+-- ---------------------------------------------------------------------------
 -- 6. 长期偏好
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS preference (
