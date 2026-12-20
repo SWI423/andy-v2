@@ -164,6 +164,31 @@ class ReminderRecord(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False)
 
 
+class ReminderSnooze(Base):
+    """交互提醒的「稍后再提醒」策略：弹窗点延后写一行，调度器到点再弹并置已提醒。"""
+
+    __tablename__ = "reminder_snooze"
+    __table_args__ = (
+        CheckConstraint(
+            "(kind = '截止提前' AND lead_minutes IS NOT NULL) OR "
+            "(kind = '闹铃' AND lead_minutes IS NULL)",
+            name="ck_snooze_kind_lead",
+        ),
+        CheckConstraint("status IN ('待提醒', '已提醒')", name="ck_snooze_status"),
+        Index("idx_snooze_due", "status", "snooze_until"),
+        Index("idx_snooze_task", "task_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    lead_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    snooze_until: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'待提醒'"))
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class Preference(Base):
     __tablename__ = "preference"
     __table_args__ = (CheckConstraint("kind IN ('作息', '提醒偏好', '其他')", name="ck_pref_kind"),)
@@ -299,6 +324,7 @@ ALL_TABLES: tuple[str, ...] = (
     "library",
     "preference",
     "reminder_record",
+    "reminder_snooze",
     "run_log",
     "setting",
     "task",

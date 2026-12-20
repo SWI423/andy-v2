@@ -151,7 +151,7 @@ def test_alarm_frontend_assets__C_A4(api: tuple[TestClient, Path]) -> None:
         "设置提醒",
         "修改提醒",
         "清除",
-        "通知",
+        "提醒",
         "textContent",
     ):
         assert snippet in alarm_js.text, snippet

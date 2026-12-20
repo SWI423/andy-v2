@@ -169,20 +169,6 @@
     }
   }
 
-  function initGuide() {
-    const guide = $("alarm-guide-text");
-    if (!guide) return;
-    let text = guide.textContent || "";
-    if (!("Notification" in window)) {
-      text += " 当前浏览器不支持网页通知，请以 Windows 系统通知为准。";
-    } else if (window.Notification.permission === "denied") {
-      text += " 浏览器通知权限已被拒绝，请在浏览器站点设置里允许通知。";
-    } else if (window.Notification.permission === "default") {
-      text += " 首次使用建议允许浏览器通知，作为系统通知的补充。";
-    }
-    guide.textContent = text;
-  }
-
   $("alarm-editor-form").addEventListener("submit", (event) => {
     event.preventDefault();
     showError("");
@@ -203,6 +189,4 @@
   window.addEventListener("andy:tab-shown", (event) => {
     if (event.detail && event.detail.tab === "alarm") loadAlarm();
   });
-
-  initGuide();
 })();

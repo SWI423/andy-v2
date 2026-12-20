@@ -24,7 +24,9 @@ class FakeNotifier:
     def __init__(self) -> None:
         self.calls: list[dict[str, str]] = []
 
-    def send(self, *, title: str, message: str, sound: str = "默认") -> NotificationResult:
+    def send(
+        self, *, title: str, message: str, sound: str = "默认", context: object | None = None
+    ) -> NotificationResult:
         self.calls.append({"title": title, "message": message, "sound": sound})
         return NotificationResult(status="已发送")
 

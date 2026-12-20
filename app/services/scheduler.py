@@ -15,17 +15,24 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.timeutil import TZ_SHANGHAI
-from app.db.models import Preference, ReminderRecord, Task
-from app.services.notifier import GUIDANCE_TEXT, NotificationResult, Notifier, WinotifyNotifier
+from app.db.models import Preference, ReminderRecord, ReminderSnooze, Task
+from app.services.notifier import (
+    GUIDANCE_TEXT,
+    NotificationResult,
+    Notifier,
+    PopupNotifier,
+    ReminderContext,
+)
 from app.services.preference_rules import is_suppressed
+from app.services.scheduler_constants import (
+    ACTIVE_STATUSES,
+    ALARM_TITLE,
+    DEADLINE_TITLE,
+    DEFAULT_INTERVAL_SECONDS,
+)
 from app.services.settings import DEFAULT_LEADS, get_settings
 
 logger = logging.getLogger(__name__)
-
-ACTIVE_STATUSES = ("未开始", "在做")
-DEFAULT_INTERVAL_SECONDS = 30.0
-DEADLINE_TITLE = "Andy · 截止提醒"
-ALARM_TITLE = "Andy · 闹铃"
 
 
 def current_now() -> datetime:
@@ -74,10 +81,15 @@ def _load_preferences(session: Session) -> list[tuple[str, str]]:
 
 
 def _notify_safely(
-    notifier: Notifier, *, title: str, message: str, sound: str
+    notifier: Notifier,
+    *,
+    title: str,
+    message: str,
+    sound: str,
+    context: ReminderContext,
 ) -> NotificationResult:
     try:
-        result = notifier.send(title=title, message=message, sound=sound)
+        result = notifier.send(title=title, message=message, sound=sound, context=context)
     except Exception as exc:  # 通道异常绝不冒泡到调度循环/主流程
         logger.warning("reminder notification failed: %s", exc)
         return NotificationResult(status="失败", error=str(exc)[:300], guidance=GUIDANCE_TEXT)
@@ -175,6 +187,12 @@ def _process_deadline_reminders(
                     title=DEADLINE_TITLE,
                     message=f"任务「{task.title}」将在 {_format_due(due_dt)} 截止",
                     sound=task.remind_sound,
+                    context=ReminderContext(
+                        task_id=task.id,
+                        task_title=task.title,
+                        kind="截止提前",
+                        lead_minutes=lead,
+                    ),
                 )
                 status = result.status
                 if result.status == "失败":
@@ -232,6 +250,12 @@ def _process_alarm_reminders(
                 title=ALARM_TITLE,
                 message=f"闹铃：{task.title}",
                 sound=task.remind_sound,
+                context=ReminderContext(
+                    task_id=task.id,
+                    task_title=task.title,
+                    kind="闹铃",
+                    lead_minutes=None,
+                ),
             )
             status = result.status
             if result.status == "失败":
@@ -254,6 +278,104 @@ def _process_alarm_reminders(
                     "status": status,
                 }
             )
+
+
+def _process_snoozes(
+    session: Session,
+    *,
+    notifier: Notifier,
+    now_dt: datetime,
+    preferences: list[tuple[str, str]],
+    outcomes: list[dict[str, Any]],
+) -> None:
+    """扫描到点的「延后提醒」：再次弹交互窗；任务结束/受偏好抑制则静默收口。"""
+    stamp = _iso(now_dt)
+    rows = list(
+        session.scalars(
+            select(ReminderSnooze)
+            .where(ReminderSnooze.status == "待提醒")
+            .order_by(ReminderSnooze.snooze_until, ReminderSnooze.id)
+        )
+    )
+    for snooze in rows:
+        due_at = _parse_dt(snooze.snooze_until)
+        if due_at is None or due_at > now_dt:
+            continue
+        task = session.get(Task, snooze.task_id)
+        eligible = task is not None and task.status in ACTIVE_STATUSES
+        if eligible and snooze.kind == "截止提前" and task is not None and task.due_at is None:
+            eligible = False
+        if eligible and snooze.kind == "闹铃" and task is not None and task.remind_at is None:
+            eligible = False
+        if not eligible or task is None:
+            snooze.status = "已提醒"
+            snooze.updated_at = stamp
+            session.commit()
+            outcomes.append(
+                {
+                    "task_id": snooze.task_id,
+                    "kind": snooze.kind,
+                    "lead_minutes": snooze.lead_minutes,
+                    "planned_at": snooze.snooze_until,
+                    "status": "已取消",
+                    "snooze_id": snooze.id,
+                }
+            )
+            continue
+        if is_suppressed(preferences, now_dt):
+            snooze.status = "已提醒"
+            snooze.updated_at = stamp
+            session.commit()
+            outcomes.append(
+                {
+                    "task_id": snooze.task_id,
+                    "kind": snooze.kind,
+                    "lead_minutes": snooze.lead_minutes,
+                    "planned_at": snooze.snooze_until,
+                    "status": "被偏好抑制",
+                    "snooze_id": snooze.id,
+                }
+            )
+            continue
+
+        if snooze.kind == "截止提前":
+            due_dt = _parse_dt(task.due_at)
+            title = DEADLINE_TITLE
+            message = (
+                f"任务「{task.title}」将在 {_format_due(due_dt)} 截止（延后提醒）"
+                if due_dt is not None
+                else f"任务「{task.title}」截止提醒（延后提醒）"
+            )
+        else:
+            title = ALARM_TITLE
+            message = f"闹铃：{task.title}（延后提醒）"
+        result = _notify_safely(
+            notifier,
+            title=title,
+            message=message,
+            sound=task.remind_sound,
+            context=ReminderContext(
+                task_id=task.id,
+                task_title=task.title,
+                kind=snooze.kind,
+                lead_minutes=snooze.lead_minutes,
+            ),
+        )
+        if result.status == "失败":
+            logger.warning("snooze reminder failed task_id=%s: %s", task.id, result.error)
+        snooze.status = "已提醒"
+        snooze.updated_at = stamp
+        session.commit()
+        outcomes.append(
+            {
+                "task_id": task.id,
+                "kind": snooze.kind,
+                "lead_minutes": snooze.lead_minutes,
+                "planned_at": snooze.snooze_until,
+                "status": result.status,
+                "snooze_id": snooze.id,
+            }
+        )
 
 
 def run_once(
@@ -290,6 +412,13 @@ def run_once(
             preferences=preferences,
             outcomes=outcomes,
         )
+        _process_snoozes(
+            session,
+            notifier=notifier,
+            now_dt=now_dt,
+            preferences=preferences,
+            outcomes=outcomes,
+        )
     return outcomes
 
 
@@ -319,7 +448,7 @@ class ReminderScheduler:
         clock: Any = None,
     ) -> None:
         self._session_factory = session_factory
-        self._notifier: Notifier = notifier or WinotifyNotifier()
+        self._notifier: Notifier = notifier or PopupNotifier()
         self._interval = interval_seconds if interval_seconds is not None else _interval_seconds()
         self._clock = clock or current_now
         self._lock = asyncio.Lock()

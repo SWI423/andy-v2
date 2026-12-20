@@ -269,6 +269,16 @@ button.danger { color: var(--crimson); border-color: #efb8b0; }
 .fields dt { color: var(--ink-3); }
 .fields dd { margin: 0; }
 .note { white-space: pre-wrap; }
+.edit-form {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+.edit-form[hidden] { display: none; }
+.edit-form h4 { margin: 0 0 10px; font-size: 14px; font-weight: 800; letter-spacing: 0.01em; }
+.edit-form > .hint { display: block; margin: -4px 0 10px; font-weight: 400; }
+.edit-form .row { gap: 10px; }
+#edit-save-btn:disabled { opacity: 0.5; cursor: wait; }
 
 /* ---------- timeline stage ---------- */
 .timeline-panel { padding-top: 0; }
@@ -695,6 +705,8 @@ button.danger { color: var(--crimson); border-color: #efb8b0; }
 .d-attrs dt, .attrs dt { font-size: 11px; color: var(--ink-3); letter-spacing: 0.12em; margin: 0 0 2px; }
 .d-attrs dd, .attrs dd { margin: 0; font-size: 13.5px; color: var(--ink); letter-spacing: 0.02em; line-height: 1.5; }
 .d-readonly { margin: 12px 0 0; font-size: 12px; color: var(--ink-3); }
+.d-actions { margin-top: 10px; }
+.d-edit-link { width: 100%; }
 
 /* ---------- datetime picker ---------- */
 .dt-popover {

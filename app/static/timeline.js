@@ -959,8 +959,26 @@
     infoSec.appendChild(attrs);
     drawerContent.appendChild(infoSec);
 
-    const hint = el("p", "d-readonly", "这是只读时间轨；改状态或更新进度请到「任务」页。");
+    const hint = el(
+      "p",
+      "d-readonly",
+      "需要改状态、编辑字段或更新进度？点下方「在任务页编辑」，会直接打开这条任务。",
+    );
     drawerContent.appendChild(hint);
+    const drawerActions = el("div", "d-actions");
+    const editLink = el("button", "ghost-btn d-edit-link", "在任务页编辑");
+    editLink.type = "button";
+    editLink.addEventListener("click", () => {
+      const taskId = task.id;
+      closeDrawer();
+      if (typeof window.andyOpenTask === "function") {
+        window.andyOpenTask(taskId);
+      } else if (typeof window.andyShowTab === "function") {
+        window.andyShowTab("tasks");
+      }
+    });
+    drawerActions.appendChild(editLink);
+    drawerContent.appendChild(drawerActions);
   }
 
   function formatFullDate(date) {
@@ -1029,6 +1047,8 @@
   window.addEventListener("andy:tab-shown", (event) => {
     const tab = event.detail && event.detail.tab;
     if (!tab) return;
+    // 最高级交互原则（用户确认）：视图绑定的卡片不能跨界面残留；切换界面先关闭时间轨抽屉
+    closeDrawer();
     if (tab === "timeline") {
       const filter = document.getElementById("timeline-filters");
       if (filter) filter.hidden = false;

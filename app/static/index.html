@@ -82,7 +82,7 @@
                 </label>
               </div>
               <label>上次做到哪（可选）
-                <textarea id="create-note" rows="2" maxlength="200" placeholder="还没开始可留空"></textarea>
+                <textarea id="create-note" rows="2" maxlength="160" placeholder="还没开始可留空"></textarea>
               </label>
               <button type="submit" class="primary">保存</button>
               <p id="form-error" class="error" role="alert"></p>
@@ -109,6 +109,7 @@
               </dl>
 
               <div class="actions">
+                <button type="button" id="edit-task-btn" aria-expanded="false" aria-controls="edit-form">编辑任务</button>
                 <button type="button" data-status="在做">开始做</button>
                 <button type="button" data-status="已提交">标记已提交</button>
                 <button type="button" data-status="已完成">标记完成</button>
@@ -117,10 +118,68 @@
               </div>
 
               <label>更新「上次做到哪」 <span class="hint" id="note-count">0/160</span>
-                <textarea id="note-input" rows="2" maxlength="200" placeholder="还没记过"></textarea>
+                <textarea id="note-input" rows="2" maxlength="160" placeholder="还没记过"></textarea>
               </label>
               <button type="button" id="save-note-btn" class="primary">保存进度</button>
               <p id="detail-error" class="error" role="alert"></p>
+              <p id="detail-status" class="settings-note" role="status" hidden></p>
+
+              <form id="edit-form" class="edit-form" hidden novalidate aria-label="编辑任务">
+                <h4>编辑任务</h4>
+                <label>任务名 <span class="req">*</span>
+                  <input id="edit-title" maxlength="200" autocomplete="off" />
+                </label>
+                <div class="row">
+                  <label>截止时间
+                    <input id="edit-due_at" type="text" data-datetime-picker readonly
+                      placeholder="不限" autocomplete="off" />
+                  </label>
+                  <label>一次性闹铃
+                    <input id="edit-remind_at" type="text" data-datetime-picker readonly
+                      placeholder="不限" autocomplete="off" />
+                  </label>
+                </div>
+                <p class="hint">填了截止时间后，闹铃时间自动忽略；清空截止时间可单独使用一次性闹铃。</p>
+                <div class="row">
+                  <label>分类
+                    <select id="edit-category">
+                      <option value="学习">学习</option>
+                      <option value="生活">生活</option>
+                      <option value="工作">工作</option>
+                      <option value="其他">其他</option>
+                    </select>
+                  </label>
+                  <label>优先级
+                    <select id="edit-priority">
+                      <option value="高">高</option>
+                      <option value="中">中</option>
+                      <option value="低">低</option>
+                    </select>
+                  </label>
+                </div>
+                <label>标签（用逗号分隔）
+                  <input id="edit-tags" placeholder="例如：作业, 数学" autocomplete="off" />
+                </label>
+                <div class="row">
+                  <label>提前提醒（分钟，逗号分隔）
+                    <input id="edit-remind-leads" placeholder="留空用默认；例如 1440, 60" autocomplete="off" />
+                  </label>
+                  <label>提示音
+                    <select id="edit-remind-sound">
+                      <option value="默认">默认</option>
+                      <option value="静音">静音</option>
+                    </select>
+                  </label>
+                </div>
+                <label>上次做到哪 <span class="hint" id="edit-note-count">0/160</span>
+                  <textarea id="edit-note" rows="2" maxlength="160" placeholder="还没记过"></textarea>
+                </label>
+                <p id="edit-error" class="error" role="alert"></p>
+                <div class="actions">
+                  <button type="submit" class="primary" id="edit-save-btn">保存修改</button>
+                  <button type="button" id="edit-cancel-btn">取消</button>
+                </div>
+              </form>
             </div>
           </section>
         </main>
@@ -155,8 +214,8 @@
           </div>
 
           <div id="alarm-guide" class="alarm-guide" role="note">
-            <strong>收不到桌面通知？</strong>
-            <span id="alarm-guide-text">请检查 Windows「设置 → 系统 → 通知」是否允许 Python / Andy V2 发送通知。通知失败不会影响任务和视图。</span>
+            <strong>提醒窗口使用说明</strong>
+            <span id="alarm-guide-text">到点会弹出置顶提醒窗，点「确认知道了」才关闭；也可以选「延后 10 分钟 / 1 小时」，到点会再弹一次。通知失败不会影响任务和视图。</span>
           </div>
 
           <section id="alarm-editor" class="alarm-editor" hidden aria-labelledby="alarm-editor-title">
@@ -191,7 +250,7 @@
               <div class="settings-card-head">
                 <div>
                   <h2 id="alarm-with-title">已设提醒</h2>
-                  <p>到点会弹一次系统通知，重启后不会重复响。</p>
+                  <p>到点会弹出置顶提醒窗，点「确认知道了」才结束；重启后不会重复响。</p>
                 </div>
                 <span class="settings-meta" id="alarm-with-count">0 条</span>
               </div>
@@ -361,7 +420,7 @@
       </section>
     </div>
 
-    <aside id="task-drawer" class="drawer" hidden aria-label="任务只读详情">
+    <aside id="task-drawer" class="drawer" hidden aria-label="任务详情">
       <div class="drawer-top">
         <span class="d-goal" id="drawer-goal"></span>
         <button type="button" class="drawer-close" id="drawer-close" aria-label="关闭详情">×</button>

@@ -54,7 +54,7 @@ def _insert_task(
     return int(cur.lastrowid or 0)
 
 
-def test_schema_tables__13(db_path: Path) -> None:
+def test_schema_tables__14(db_path: Path) -> None:
     init_db(db_path)
     conn = _connect(db_path)
     try:
@@ -66,7 +66,7 @@ def test_schema_tables__13(db_path: Path) -> None:
     finally:
         conn.close()
     assert names == set(ALL_TABLES)
-    assert len(names) == 13
+    assert len(names) == 14
     # ORM 模型声明的表集合与 schema.sql 一致
     assert set(Base.metadata.tables.keys()) == set(ALL_TABLES)
 
