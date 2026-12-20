@@ -13,7 +13,7 @@
           <span class="seal" aria-hidden="true">安</span>
           <span class="wordmark">Andy</span>
           <span class="brand-sep"></span>
-          <span class="brand-sub">任务 · 时间轨</span>
+          <span class="brand-sub">任务 · 时间轨 · 设置</span>
         </div>
         <div class="top-right">
           <span class="today-stamp" id="today-stamp"></span>
@@ -31,6 +31,7 @@
             逾期<span class="tab-badge" id="overdue-badge" hidden></span>
           </button>
           <button type="button" class="tab" data-tab="timeline" role="tab">时间轨</button>
+          <button type="button" class="tab" data-tab="settings" role="tab">设置</button>
         </div>
         <div class="filters" id="timeline-filters" hidden>
           <div class="range-presets" role="group" aria-label="时间跨度">
@@ -148,6 +149,138 @@
           <div class="empty">正在加载时间轨…</div>
         </div>
       </section>
+
+      <section id="tab-settings" class="tab-panel settings-panel" hidden>
+        <div class="settings-shell">
+          <div class="settings-head">
+            <div>
+              <h1>设置</h1>
+              <p>默认提醒规则与长期偏好都记在这里，保存后下次打开仍在。</p>
+            </div>
+            <p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="settings-loading" class="empty" hidden>正在加载设置…</div>
+          <div id="settings-load-error" class="settings-load-error" hidden>
+            <span id="settings-load-error-text"></span>
+            <button type="button" id="settings-retry">重试</button>
+          </div>
+
+          <div id="settings-content" class="settings-grid" hidden>
+            <form id="settings-form" class="settings-card" novalidate>
+              <section aria-labelledby="leads-title">
+                <div class="settings-card-head">
+                  <div>
+                    <h2 id="leads-title">默认提前量</h2>
+                    <p>有截止时间的任务，默认在这些时间点提醒你（至少 1 个，最多 20 个）。</p>
+                  </div>
+                  <span class="settings-meta" id="leads-count">0/20</span>
+                </div>
+                <div id="lead-rows" class="lead-rows"></div>
+                <button type="button" id="add-lead-btn" class="ghost-btn">＋ 添加提前量</button>
+                <p id="leads-error" class="error" role="alert"></p>
+              </section>
+
+              <section class="settings-subcard" aria-labelledby="sound-title">
+                <div>
+                  <h3 id="sound-title">默认提示音</h3>
+                  <p>新任务没有单独设置提示音时使用。</p>
+                </div>
+                <div class="sound-segment" role="radiogroup" aria-label="默认提示音">
+                  <label class="segment-option">
+                    <input type="radio" name="remind_sound_default" value="默认" checked />
+                    <span>默认</span>
+                  </label>
+                  <label class="segment-option">
+                    <input type="radio" name="remind_sound_default" value="静音" />
+                    <span>静音</span>
+                  </label>
+                </div>
+              </section>
+
+              <p id="settings-error" class="error" role="alert"></p>
+              <div class="settings-save-row">
+                <button type="submit" class="primary" id="save-settings-btn">保存设置</button>
+                <span class="hint">保存后，新任务的预览与提醒会使用新的默认值</span>
+              </div>
+            </form>
+
+            <section class="settings-card" aria-labelledby="prefs-title">
+              <div class="settings-card-head">
+                <div>
+                  <h2 id="prefs-title">长期记忆偏好</h2>
+                  <p>Andy 会记住这些偏好；不想要的随时删。</p>
+                </div>
+                <span class="settings-meta" id="prefs-count">0 条</span>
+              </div>
+
+              <form id="extract-form" class="extract-form" novalidate>
+                <label for="extract-text">一句话记偏好</label>
+                <div class="extract-row">
+                  <textarea id="extract-text" rows="2" maxlength="500"
+                    placeholder="例如：晚上 11 点后别提醒我"></textarea>
+                  <div class="extract-side">
+                    <span class="hint" id="extract-count">0/500</span>
+                    <button type="submit" class="primary" id="extract-btn">识别偏好</button>
+                  </div>
+                </div>
+                <p id="extract-error" class="error" role="alert"></p>
+                <p id="extract-result" class="settings-note" role="status" hidden></p>
+              </form>
+
+              <div id="candidate-card" class="candidate-card" hidden>
+                <div class="candidate-head">
+                  <span class="candidate-tag">识别到候选</span>
+                  <span class="hint">确认后才会保存，不会自动写入</span>
+                </div>
+                <div class="candidate-fields">
+                  <label>类型
+                    <select id="candidate-kind">
+                      <option value="作息">作息</option>
+                      <option value="提醒偏好">提醒偏好</option>
+                      <option value="其他">其他</option>
+                    </select>
+                  </label>
+                  <label>内容
+                    <input id="candidate-content" maxlength="200" autocomplete="off" />
+                  </label>
+                </div>
+                <p id="candidate-message" class="hint"></p>
+                <p id="candidate-error" class="error" role="alert"></p>
+                <div class="actions">
+                  <button type="button" class="primary" id="candidate-confirm">确认添加</button>
+                  <button type="button" id="candidate-cancel">取消</button>
+                </div>
+              </div>
+
+              <div id="pref-list" class="pref-list"></div>
+              <div id="pref-empty" class="empty pref-empty" hidden>还没有记住任何偏好</div>
+              <p id="prefs-error" class="error" role="alert"></p>
+
+              <div class="manual-add">
+                <button type="button" id="manual-toggle" class="ghost-btn" aria-expanded="false">＋ 手动添加</button>
+                <form id="manual-form" class="manual-form" hidden novalidate>
+                  <div class="candidate-fields">
+                    <label>类型
+                      <select id="manual-kind">
+                        <option value="作息">作息</option>
+                        <option value="提醒偏好">提醒偏好</option>
+                        <option value="其他">其他</option>
+                      </select>
+                    </label>
+                    <label>内容
+                      <input id="manual-content" maxlength="200" autocomplete="off"
+                        placeholder="例如：晚上 11 点后别提醒我" />
+                    </label>
+                  </div>
+                  <p id="manual-error" class="error" role="alert"></p>
+                  <button type="submit" class="primary" id="manual-submit">添加偏好</button>
+                </form>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
     </div>
 
     <aside id="task-drawer" class="drawer" hidden aria-label="任务只读详情">
@@ -164,5 +297,6 @@
     <script src="/static/datetime-picker.js"></script>
     <script src="/static/views.js"></script>
     <script src="/static/timeline.js"></script>
+    <script src="/static/settings.js"></script>
   </body>
 </html>
