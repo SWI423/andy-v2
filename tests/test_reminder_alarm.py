@@ -166,7 +166,7 @@ def test_alarm_ignores_task_with_due_at__C_L1(
     assert task_id > 0
 
 
-def test_alarm_rescheduled_to_future_and_no_refire__C_L2(
+def test_alarm_rescheduled_to_future_and_refires__C_L2(
     env: tuple[TestClient, Path, sessionmaker[Session]],
 ) -> None:
     client, db_file, factory = env
@@ -186,12 +186,16 @@ def test_alarm_rescheduled_to_future_and_no_refire__C_L2(
     assert outcomes[0]["planned_at"] == "2026-12-18T22:00:00+08:00"
     assert len(notifier.calls) == 1
 
-    # 已有闹铃记录后，再改时间也不重弹（按契约唯一索引不重响）
+    # 已有闹铃记录后，再改时间也要重新响（用户反馈：编辑时间后不弹是 bug）
     resp = client.patch(f"/api/tasks/{task['id']}", json={"remind_at": "2026-12-18T23:00:00+08:00"})
     assert resp.status_code == 200
-    assert run_once(factory, notifier, datetime(2026, 12, 18, 23, 0, tzinfo=TZ)) == []
-    assert len(notifier.calls) == 1
-    assert len(_records(db_file)) == 1
+    outcomes = run_once(factory, notifier, datetime(2026, 12, 18, 23, 0, tzinfo=TZ))
+    assert len(outcomes) == 1
+    assert outcomes[0]["planned_at"] == "2026-12-18T23:00:00+08:00"
+    assert len(notifier.calls) == 2
+    records = _records(db_file)
+    assert len(records) == 1
+    assert records[0]["planned_at"] == "2026-12-18T23:00:00+08:00"
 
 
 def test_alarm_utc_time_normalized__C_L3(

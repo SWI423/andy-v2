@@ -32,12 +32,17 @@ def test_alarm_view_groups__AC_82_85(api: tuple[TestClient, Path]) -> None:
     resp = client.get("/api/views/alarm")
     assert resp.status_code == 200
     body = resp.json()
-    assert set(body) == {"with_reminder", "without_reminder"}
+    assert set(body) == {"deadline_reminder", "with_reminder", "without_reminder"}
     assert _ids(body["with_reminder"]) == [no_due_with_remind["id"]]
     assert _ids(body["without_reminder"]) == [no_due_no_remind["id"]]
+    assert _ids(body["deadline_reminder"]) == [with_due["id"]]
     assert with_due["id"] not in _ids(body["with_reminder"]) + _ids(body["without_reminder"])
-    assert done["id"] not in _ids(body["with_reminder"]) + _ids(body["without_reminder"])
-    assert cancelled["id"] not in _ids(body["with_reminder"]) + _ids(body["without_reminder"])
+    assert done["id"] not in _ids(body["with_reminder"]) + _ids(body["without_reminder"]) + _ids(
+        body["deadline_reminder"]
+    )
+    assert cancelled["id"] not in _ids(body["with_reminder"]) + _ids(
+        body["without_reminder"]
+    ) + _ids(body["deadline_reminder"])
 
 
 def test_alarm_view_done_reopened_and_submitted__AC_85(api: tuple[TestClient, Path]) -> None:
@@ -94,7 +99,9 @@ def test_alarm_due_task_clears_remind_at__C_A2(api: tuple[TestClient, Path]) -> 
     assert task["due_at"] == "2026-12-22T18:00:00+08:00"
     assert task["remind_at"] is None
     body = client.get("/api/views/alarm").json()
-    assert body == {"with_reminder": [], "without_reminder": []}
+    assert _ids(body["deadline_reminder"]) == [task["id"]]
+    assert body["with_reminder"] == []
+    assert body["without_reminder"] == []
 
 
 def test_alarm_group_ordering__C_A3(api: tuple[TestClient, Path]) -> None:
@@ -107,6 +114,7 @@ def test_alarm_group_ordering__C_A3(api: tuple[TestClient, Path]) -> None:
     body = client.get("/api/views/alarm").json()
     assert _ids(body["with_reminder"]) == [sooner["id"], later["id"]]
     assert _ids(body["without_reminder"]) == [second["id"], first["id"]]
+    assert body["deadline_reminder"] == []
 
 
 def test_task_remind_sound_uses_setting_default__C_A5(api: tuple[TestClient, Path]) -> None:
@@ -138,6 +146,8 @@ def test_alarm_frontend_assets__C_A4(api: tuple[TestClient, Path]) -> None:
         "/static/alarm.js",
         "未设提醒",
         "已设提醒",
+        "截止提醒",
+        "alarm-deadline-list",
     ):
         assert snippet in html, snippet
     alarm_js = client.get("/static/alarm.js")
@@ -146,11 +156,13 @@ def test_alarm_frontend_assets__C_A4(api: tuple[TestClient, Path]) -> None:
         "/api/views/alarm",
         "/api/tasks/",
         "PATCH",
+        "deadline_reminder",
         "with_reminder",
         "without_reminder",
         "设置提醒",
         "修改提醒",
         "清除",
+        "在任务页编辑",
         "提醒",
         "textContent",
     ):

@@ -30,6 +30,12 @@
       : value;
   }
 
+  function leadLabel(minutes) {
+    if (minutes % 1440 === 0) return `${minutes / 1440}天`;
+    if (minutes % 60 === 0) return `${minutes / 60}小时`;
+    return `${minutes}分钟`;
+  }
+
   function setStatus(message) {
     const el = $("alarm-status");
     if (!el) return;
@@ -111,14 +117,40 @@
 
     const time = document.createElement("p");
     time.className = "alarm-item-time";
-    time.textContent = task.remind_at
-      ? `闹铃 ${formatDateTime(task.remind_at)}`
-      : "尚未设置闹铃";
+    if (group === "deadline") {
+      const leads =
+        Array.isArray(task.remind_leads) && task.remind_leads.length
+          ? task.remind_leads.map(leadLabel).join("、")
+          : "按全局默认提前量";
+      time.textContent = `截止 ${formatDateTime(task.due_at)} · 提前 ${leads}`;
+    } else {
+      time.textContent = task.remind_at
+        ? `闹铃 ${formatDateTime(task.remind_at)}`
+        : "尚未设置闹铃";
+    }
 
     main.append(top, meta, time);
 
     const actions = document.createElement("div");
     actions.className = "alarm-item-actions";
+
+    if (group === "deadline") {
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "ghost-btn";
+      editBtn.textContent = "在任务页编辑";
+      editBtn.addEventListener("click", () => {
+        if (typeof window.andyOpenTask === "function") {
+          window.andyOpenTask(task.id);
+        } else if (typeof window.andyShowTab === "function") {
+          window.andyShowTab("tasks");
+        }
+      });
+      actions.append(editBtn);
+      item.append(main, actions);
+      return item;
+    }
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "ghost-btn";
@@ -158,6 +190,7 @@
     $("alarm-content").hidden = true;
     try {
       const data = await request("GET", "/api/views/alarm");
+      renderGroup("deadline", Array.isArray(data.deadline_reminder) ? data.deadline_reminder : []);
       renderGroup("with", Array.isArray(data.with_reminder) ? data.with_reminder : []);
       renderGroup("without", Array.isArray(data.without_reminder) ? data.without_reminder : []);
       $("alarm-content").hidden = false;

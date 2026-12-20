@@ -56,9 +56,9 @@ def _place(window: Any, width: int, height: int, index: int = 0) -> None:
     window.update_idletasks()
     screen_w = window.winfo_screenwidth()
     screen_h = window.winfo_screenheight()
-    offset = (index % 5) * 24
-    x = max(12, screen_w - width - 32 - offset)
-    y = max(12, screen_h - height - 80 - offset)
+    # 位置固定：统一停靠在屏幕右下角，避免不同任务弹窗散落各处。
+    x = max(12, screen_w - width - 32)
+    y = max(12, screen_h - height - 80)
     window.geometry(f"{width}x{height}+{x}+{y}")
 
 
@@ -152,12 +152,11 @@ def _run_popup(args: argparse.Namespace) -> None:
 
     action_buttons: list[Any] = []
 
-    def blocked_close() -> None:
-        status.configure(
-            text="请点「确认知道了」关闭；想稍后再看，可以点「延后 10 分钟」或「延后 1 小时」。"
-        )
+    def close_popup() -> None:
+        # 右上角 × 直接关闭当前弹窗（用户要求可删除/可关闭）。
+        root.destroy()
 
-    root.protocol("WM_DELETE_WINDOW", blocked_close)
+    root.protocol("WM_DELETE_WINDOW", close_popup)
 
     def set_busy(busy: bool) -> None:
         for button in action_buttons:
@@ -209,7 +208,12 @@ def _run_popup(args: argparse.Namespace) -> None:
         reply.configure(bg=BG)
         reply.resizable(False, False)
         reply.attributes("-topmost", True)
-        reply.protocol("WM_DELETE_WINDOW", lambda: None)
+
+        def close_reply() -> None:
+            reply.destroy()
+            root.destroy()
+
+        reply.protocol("WM_DELETE_WINDOW", close_reply)
 
         frame = tk.Frame(reply, bg=BG, padx=22, pady=18)
         frame.pack(fill="both", expand=True)
@@ -245,10 +249,6 @@ def _run_popup(args: argparse.Namespace) -> None:
             pady=8,
         )
         reply_hint.pack(fill="x")
-
-        def close_reply() -> None:
-            reply.destroy()
-            root.destroy()
 
         button_row = tk.Frame(frame, bg=BG)
         button_row.pack(fill="x", pady=(4, 0))

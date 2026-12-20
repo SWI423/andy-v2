@@ -170,8 +170,8 @@ paths:
   /api/views/alarm:
     get:
       tags: [任务与视图（F2–F4 / F15 / M10）]
-      summary: 闹铃视图（所有 due_at 为空的任务）
-      description: 关联 AC-82、AC-85、AC-86。with_reminder = 设了 remind_at 的任务；without_reminder =「未设提醒」分组。已完成 / 已取消不显示。
+      summary: 闹铃视图（截止提醒 + 一次性闹铃）
+      description: 关联 AC-82、AC-85、AC-86。deadline_reminder = 有截止时间的任务（按截止升序）；with_reminder = 无截止且设了 remind_at 的任务；without_reminder =「未设提醒」分组。已完成 / 已取消不显示。
       operationId: getAlarmView
       responses:
         '200':
@@ -1272,8 +1272,11 @@ components:
 
     AlarmView:
       type: object
-      required: [with_reminder, without_reminder]
+      required: [deadline_reminder, with_reminder, without_reminder]
       properties:
+        deadline_reminder:
+          type: array
+          items: {$ref: '#/components/schemas/Task'}
         with_reminder:
           type: array
           items: {$ref: '#/components/schemas/Task'}

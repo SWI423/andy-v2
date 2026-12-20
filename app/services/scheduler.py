@@ -174,45 +174,74 @@ def _process_deadline_reminders(
         if due_dt is None:
             continue
         recorded = _existing_leads(session, task.id)
-        for lead in sorted(_task_leads(task, default_leads), reverse=True):
-            planned_at = due_dt - timedelta(minutes=lead)
-            if planned_at > now_dt or lead in recorded:
+        # 同一任务可能多个提前量都已过点（例如刚创建、截止很近，或进程停过很久）。
+        # 只弹最接近现在的一档（lead 最小，planned_at 最晚），其余历史档位记「已跳过」，
+        # 避免一次弹多个窗口。
+        pending = [
+            lead
+            for lead in sorted(_task_leads(task, default_leads))
+            if lead not in recorded and due_dt - timedelta(minutes=lead) <= now_dt
+        ]
+        if not pending:
+            continue
+        fire_lead = min(pending)
+        planned_iso = _iso(due_dt - timedelta(minutes=fire_lead))
+        if is_suppressed(preferences, now_dt):
+            status = "被偏好抑制"
+        else:
+            result = _notify_safely(
+                notifier,
+                title=DEADLINE_TITLE,
+                message=f"任务「{task.title}」将在 {_format_due(due_dt)} 截止",
+                sound=task.remind_sound,
+                context=ReminderContext(
+                    task_id=task.id,
+                    task_title=task.title,
+                    kind="截止提前",
+                    lead_minutes=fire_lead,
+                ),
+            )
+            status = result.status
+            if result.status == "失败":
+                logger.warning("deadline reminder failed task_id=%s: %s", task.id, result.error)
+        if _insert_record(
+            session,
+            task_id=task.id,
+            kind="截止提前",
+            lead_minutes=fire_lead,
+            planned_at=planned_iso,
+            fired_at=stamp,
+            status=status,
+        ):
+            outcomes.append(
+                {
+                    "task_id": task.id,
+                    "kind": "截止提前",
+                    "lead_minutes": fire_lead,
+                    "planned_at": planned_iso,
+                    "status": status,
+                }
+            )
+        for skip_lead in pending:
+            if skip_lead == fire_lead:
                 continue
-            planned_iso = _iso(planned_at)
-            if is_suppressed(preferences, now_dt):
-                status = "被偏好抑制"
-            else:
-                result = _notify_safely(
-                    notifier,
-                    title=DEADLINE_TITLE,
-                    message=f"任务「{task.title}」将在 {_format_due(due_dt)} 截止",
-                    sound=task.remind_sound,
-                    context=ReminderContext(
-                        task_id=task.id,
-                        task_title=task.title,
-                        kind="截止提前",
-                        lead_minutes=lead,
-                    ),
-                )
-                status = result.status
-                if result.status == "失败":
-                    logger.warning("deadline reminder failed task_id=%s: %s", task.id, result.error)
+            skip_iso = _iso(due_dt - timedelta(minutes=skip_lead))
             if _insert_record(
                 session,
                 task_id=task.id,
                 kind="截止提前",
-                lead_minutes=lead,
-                planned_at=planned_iso,
+                lead_minutes=skip_lead,
+                planned_at=skip_iso,
                 fired_at=stamp,
-                status=status,
+                status="已跳过",
             ):
                 outcomes.append(
                     {
                         "task_id": task.id,
                         "kind": "截止提前",
-                        "lead_minutes": lead,
-                        "planned_at": planned_iso,
-                        "status": status,
+                        "lead_minutes": skip_lead,
+                        "planned_at": skip_iso,
+                        "status": "已跳过",
                     }
                 )
 

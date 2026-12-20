@@ -25,17 +25,55 @@ def get_db_path() -> Path:
 
 
 def init_db(db_path: str | Path | None = None) -> Path:
-    """建库（幂等）：执行 schema.sql，建 13 张表 + 写入 setting 种子行。"""
+    """建库（幂等）：执行 schema.sql 建表 + 写入 setting 种子行 + 轻量迁移。"""
     path = Path(db_path) if db_path is not None else get_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
     conn = sqlite3.connect(path)
     try:
         conn.executescript(schema)
+        _migrate_reminder_status(conn)
         conn.commit()
     finally:
         conn.close()
     return path
+
+
+def _migrate_reminder_status(conn: sqlite3.Connection) -> None:
+    """把 reminder_record 的 status 枚举扩到含「已跳过」（老库重建该表，幂等）。"""
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='reminder_record'"
+    ).fetchone()
+    if row is None or "'已跳过'" in (row[0] or ""):
+        return
+    conn.executescript(
+        """
+        ALTER TABLE reminder_record RENAME TO reminder_record_old;
+        CREATE TABLE reminder_record (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id      INTEGER NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+            kind         TEXT NOT NULL CHECK (kind IN ('截止提前', '闹铃')),
+            lead_minutes INTEGER,
+            planned_at   TEXT NOT NULL,
+            fired_at     TEXT,
+            status       TEXT NOT NULL CHECK (status IN ('已发送', '失败', '被偏好抑制', '已跳过')),
+            CHECK (
+                (kind = '截止提前' AND lead_minutes IS NOT NULL) OR
+                (kind = '闹铃'     AND lead_minutes IS NULL)
+            )
+        );
+        INSERT INTO reminder_record (id, task_id, kind, lead_minutes, planned_at, fired_at, status)
+            SELECT id, task_id, kind, lead_minutes, planned_at, fired_at, status
+            FROM reminder_record_old;
+        DROP TABLE reminder_record_old;
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_lead
+            ON reminder_record(task_id, lead_minutes) WHERE kind = '截止提前';
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_alarm
+            ON reminder_record(task_id) WHERE kind = '闹铃';
+        CREATE INDEX IF NOT EXISTS idx_reminder_task ON reminder_record(task_id);
+        """
+    )
+    conn.commit()
 
 
 def make_engine(db_path: str | Path | None = None) -> Engine:

@@ -139,6 +139,10 @@ class ReminderRecord(Base):
             "(kind = '闹铃' AND lead_minutes IS NULL)",
             name="ck_reminder_kind_lead",
         ),
+        CheckConstraint(
+            "status IN ('已发送', '失败', '被偏好抑制', '已跳过')",
+            name="ck_reminder_status",
+        ),
         Index(
             "uq_reminder_lead",
             "task_id",

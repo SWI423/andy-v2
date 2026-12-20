@@ -246,6 +246,18 @@
             <button type="button" id="alarm-retry">重试</button>
           </div>
           <div id="alarm-content" class="alarm-grid" hidden>
+            <section class="alarm-card" aria-labelledby="alarm-deadline-title">
+              <div class="settings-card-head">
+                <div>
+                  <h2 id="alarm-deadline-title">截止提醒</h2>
+                  <p>有截止时间的任务会按提前量弹窗提醒，点卡片去任务页编辑。</p>
+                </div>
+                <span class="settings-meta" id="alarm-deadline-count">0 条</span>
+              </div>
+              <div id="alarm-deadline-list" class="alarm-list"></div>
+              <div id="alarm-deadline-empty" class="empty pref-empty" hidden>还没有带截止时间的任务</div>
+            </section>
+
             <section class="alarm-card" aria-labelledby="alarm-with-title">
               <div class="settings-card-head">
                 <div>

@@ -6,12 +6,12 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.errors import ApiError
 from app.core.timeutil import next_iso_after, now_iso
-from app.db.models import Goal, Task, TaskDependency
+from app.db.models import Goal, ReminderRecord, ReminderSnooze, Task, TaskDependency
 from app.schemas.task import TaskCreateRequest, TaskUpdateRequest
 from app.services.settings import get_settings
 
@@ -222,6 +222,33 @@ def update_task(session: Session, task_id: int, payload: TaskUpdateRequest) -> d
     _ensure_goal_has_due(effective_goal, effective_due)
     if effective_due is not None:
         changes["remind_at"] = None
+
+    # 改期/改提醒档位后，旧提醒记录作废，按新时间重新弹一次（用户反馈：编辑时间后不再弹是 bug）。
+    deadline_changed = "due_at" in provided and changes.get("due_at") != task.due_at
+    leads_changed = "remind_leads" in provided and changes.get("remind_leads") != task.remind_leads
+    alarm_changed = "remind_at" in provided and changes.get("remind_at") != task.remind_at
+    if deadline_changed or leads_changed:
+        session.execute(
+            delete(ReminderRecord).where(
+                ReminderRecord.task_id == task_id, ReminderRecord.kind == "截止提前"
+            )
+        )
+        session.execute(
+            delete(ReminderSnooze).where(
+                ReminderSnooze.task_id == task_id, ReminderSnooze.kind == "截止提前"
+            )
+        )
+    if alarm_changed:
+        session.execute(
+            delete(ReminderRecord).where(
+                ReminderRecord.task_id == task_id, ReminderRecord.kind == "闹铃"
+            )
+        )
+        session.execute(
+            delete(ReminderSnooze).where(
+                ReminderSnooze.task_id == task_id, ReminderSnooze.kind == "闹铃"
+            )
+        )
 
     for key, value in changes.items():
         setattr(task, key, value)

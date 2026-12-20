@@ -296,6 +296,51 @@ def test_scheduler_tick_skips_when_locked__C_D7(
     assert len(notifier.calls) == 1
 
 
+def test_deadline_multiple_leads_past_only_fires_nearest__C_D8(
+    env: tuple[TestClient, Path, sessionmaker[Session]],
+) -> None:
+    """创建任务时多个提前量都已过点：只弹最接近现在的一档，其余记「已跳过」（用户反馈：一次弹多个）。"""
+    client, db_file, factory = env
+    _create(client, "截止很近", due_at="2026-12-18T10:30:00+08:00")
+    notifier = FakeNotifier()
+    outcomes = run_once(factory, notifier, NOW)
+    assert [(o["lead_minutes"], o["status"]) for o in outcomes] == [
+        (60, "已发送"),
+        (1440, "已跳过"),
+    ]
+    assert len(notifier.calls) == 1
+    records = _records(db_file)
+    assert [(row["lead_minutes"], row["status"]) for row in records] == [
+        (60, "已发送"),
+        (1440, "已跳过"),
+    ]
+    assert run_once(factory, notifier, NOW) == []
+    assert len(notifier.calls) == 1
+
+
+def test_deadline_edit_due_refires__C_D9(
+    env: tuple[TestClient, Path, sessionmaker[Session]],
+) -> None:
+    """编辑截止时间后作废旧提醒记录，按新时间重新响（用户反馈：编辑时间后不弹是 bug）。"""
+    client, db_file, factory = env
+    task = _create(client, "改截止", due_at="2026-12-18T10:30:00+08:00", remind_leads=[60])
+    notifier = FakeNotifier()
+    assert run_once(factory, notifier, NOW)
+    assert len(notifier.calls) == 1
+    assert len(_records(db_file)) == 1
+
+    resp = client.patch(f"/api/tasks/{task['id']}", json={"due_at": "2026-12-18T10:45:00+08:00"})
+    assert resp.status_code == 200
+    outcomes = run_once(factory, notifier, NOW)
+    assert [(o["lead_minutes"], o["planned_at"]) for o in outcomes] == [
+        (60, "2026-12-18T09:45:00+08:00")
+    ]
+    assert len(notifier.calls) == 2
+    records = _records(db_file)
+    assert len(records) == 1
+    assert records[0]["planned_at"] == "2026-12-18T09:45:00+08:00"
+
+
 def test_scheduler_uses_clock_and_env_defaults(
     env: tuple[TestClient, Path, sessionmaker[Session]],
 ) -> None:

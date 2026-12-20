@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS reminder_record (
     lead_minutes INTEGER,                                      -- 仅 kind=截止提前 时有值
     planned_at   TEXT NOT NULL,
     fired_at     TEXT,
-    status       TEXT NOT NULL CHECK (status IN ('已发送', '失败', '被偏好抑制')),
+    status       TEXT NOT NULL CHECK (status IN ('已发送', '失败', '被偏好抑制', '已跳过')),
     CHECK (
         (kind = '截止提前' AND lead_minutes IS NOT NULL) OR
         (kind = '闹铃'     AND lead_minutes IS NULL)

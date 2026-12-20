@@ -100,7 +100,17 @@ def get_overdue_view(session: Session, now: datetime | None = None) -> dict[str,
 
 
 def get_alarm_view(session: Session) -> dict[str, Any]:
-    """闹铃视图：无截止且未取消的任务，按是否已设 remind_at 分两组。"""
+    """闹铃视图：有截止的进「截止提醒」组，无截止的按是否已设 remind_at 分两组。"""
+    deadline_rows = list(
+        session.scalars(
+            select(Task)
+            .where(
+                Task.due_at.is_not(None),
+                Task.status.notin_(ALARM_HIDDEN_STATUSES),
+            )
+            .order_by(Task.due_at.asc(), Task.id.asc())
+        )
+    )
     rows = list(
         session.scalars(
             select(Task).where(
@@ -119,6 +129,7 @@ def get_alarm_view(session: Session) -> dict[str, Any]:
         reverse=True,
     )
     return {
+        "deadline_reminder": [task_to_out(session, task) for task in deadline_rows],
         "with_reminder": [task_to_out(session, task) for task in with_reminder],
         "without_reminder": [task_to_out(session, task) for task in without_reminder],
     }
