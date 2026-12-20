@@ -1,4 +1,4 @@
-/* Andy V2 · 闹铃视图（G5）：无截止任务的已设/未设提醒分组 + 补设一次性闹铃 */
+/* Andy V2 · 闹铃视图（G5）：未来会发出的所有提醒清单 + 未设提醒任务补设一次性闹铃 */
 (function () {
   "use strict";
 
@@ -93,7 +93,73 @@
     }
   }
 
-  function buildItem(task, group) {
+  function openTaskPage(taskId) {
+    if (typeof window.andyOpenTask === "function") {
+      window.andyOpenTask(taskId);
+    } else if (typeof window.andyShowTab === "function") {
+      window.andyShowTab("tasks");
+    }
+  }
+
+  function kindLabel(kind) {
+    if (kind === "截止提前") return "截止提醒";
+    if (kind === "闹铃") return "一次性闹铃";
+    if (kind === "延后") return "延后提醒";
+    return kind;
+  }
+
+  function triggerText(item) {
+    const when = formatDateTime(item.trigger_at);
+    if (item.kind === "截止提前") {
+      return `将在 ${when} 响（截止前 ${leadLabel(item.lead_minutes)}）`;
+    }
+    if (item.kind === "延后") {
+      return `将在 ${when} 响（延后提醒）`;
+    }
+    return `将在 ${when} 响（一次性闹铃）`;
+  }
+
+  function buildUpcomingItem(item) {
+    const el = document.createElement("article");
+    el.className = "alarm-item";
+    el.dataset.taskId = String(item.task_id);
+
+    const main = document.createElement("div");
+    main.className = "alarm-item-main";
+
+    const top = document.createElement("div");
+    top.className = "alarm-item-top";
+    const kind = document.createElement("span");
+    kind.className = "alarm-item-kind";
+    kind.textContent = kindLabel(item.kind);
+    const title = document.createElement("span");
+    title.className = "alarm-item-title";
+    title.textContent = item.task_title;
+    const status = document.createElement("span");
+    status.className = "alarm-item-status";
+    status.textContent = item.status;
+    top.append(kind, title, status);
+
+    const time = document.createElement("p");
+    time.className = "alarm-item-time";
+    time.textContent = triggerText(item);
+
+    main.append(top, time);
+
+    const actions = document.createElement("div");
+    actions.className = "alarm-item-actions";
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "ghost-btn";
+    editBtn.textContent = "去编辑";
+    editBtn.addEventListener("click", () => openTaskPage(item.task_id));
+    actions.append(editBtn);
+
+    el.append(main, actions);
+    return el;
+  }
+
+  function buildWithoutItem(task) {
     const item = document.createElement("article");
     item.className = "alarm-item";
     item.dataset.taskId = String(task.id);
@@ -117,71 +183,41 @@
 
     const time = document.createElement("p");
     time.className = "alarm-item-time";
-    if (group === "deadline") {
-      const leads =
-        Array.isArray(task.remind_leads) && task.remind_leads.length
-          ? task.remind_leads.map(leadLabel).join("、")
-          : "按全局默认提前量";
-      time.textContent = `截止 ${formatDateTime(task.due_at)} · 提前 ${leads}`;
-    } else {
-      time.textContent = task.remind_at
-        ? `闹铃 ${formatDateTime(task.remind_at)}`
-        : "尚未设置闹铃";
-    }
+    time.textContent = "尚未设置闹铃";
 
     main.append(top, meta, time);
 
     const actions = document.createElement("div");
     actions.className = "alarm-item-actions";
-
-    if (group === "deadline") {
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "ghost-btn";
-      editBtn.textContent = "在任务页编辑";
-      editBtn.addEventListener("click", () => {
-        if (typeof window.andyOpenTask === "function") {
-          window.andyOpenTask(task.id);
-        } else if (typeof window.andyShowTab === "function") {
-          window.andyShowTab("tasks");
-        }
-      });
-      actions.append(editBtn);
-      item.append(main, actions);
-      return item;
-    }
-
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "ghost-btn";
-    editBtn.textContent = group === "with" ? "修改提醒" : "设置提醒";
-    editBtn.addEventListener("click", () => openEditor(task, group === "with"));
-    actions.append(editBtn);
-
-    if (group === "with") {
-      const clearBtn = document.createElement("button");
-      clearBtn.type = "button";
-      clearBtn.className = "ghost-btn danger-ghost";
-      clearBtn.textContent = "清除";
-      clearBtn.addEventListener("click", () => {
-        openEditor(task, true);
-        patchRemindAt({ remind_at: null });
-      });
-      actions.append(clearBtn);
-    }
+    const setBtn = document.createElement("button");
+    setBtn.type = "button";
+    setBtn.className = "ghost-btn";
+    setBtn.textContent = "设置提醒";
+    setBtn.addEventListener("click", () => openEditor(task, false));
+    actions.append(setBtn);
 
     item.append(main, actions);
     return item;
   }
 
-  function renderGroup(group, items) {
-    const list = $(`alarm-${group}-list`);
-    const empty = $(`alarm-${group}-empty`);
-    const count = $(`alarm-${group}-count`);
+  function renderUpcoming(items) {
+    const list = $("alarm-upcoming-list");
+    const empty = $("alarm-upcoming-empty");
+    const count = $("alarm-upcoming-count");
     list.replaceChildren();
     count.textContent = `${items.length} 条`;
     empty.hidden = items.length > 0;
-    items.forEach((task) => list.appendChild(buildItem(task, group)));
+    items.forEach((item) => list.appendChild(buildUpcomingItem(item)));
+  }
+
+  function renderWithout(items) {
+    const list = $("alarm-without-list");
+    const empty = $("alarm-without-empty");
+    const count = $("alarm-without-count");
+    list.replaceChildren();
+    count.textContent = `${items.length} 条`;
+    empty.hidden = items.length > 0;
+    items.forEach((task) => list.appendChild(buildWithoutItem(task)));
   }
 
   async function loadAlarm() {
@@ -190,9 +226,8 @@
     $("alarm-content").hidden = true;
     try {
       const data = await request("GET", "/api/views/alarm");
-      renderGroup("deadline", Array.isArray(data.deadline_reminder) ? data.deadline_reminder : []);
-      renderGroup("with", Array.isArray(data.with_reminder) ? data.with_reminder : []);
-      renderGroup("without", Array.isArray(data.without_reminder) ? data.without_reminder : []);
+      renderUpcoming(Array.isArray(data.upcoming) ? data.upcoming : []);
+      renderWithout(Array.isArray(data.without_reminder) ? data.without_reminder : []);
       $("alarm-content").hidden = false;
     } catch (err) {
       $("alarm-load-error-text").textContent = err.message || "加载闹铃失败";

@@ -246,35 +246,23 @@
             <button type="button" id="alarm-retry">重试</button>
           </div>
           <div id="alarm-content" class="alarm-grid" hidden>
-            <section class="alarm-card" aria-labelledby="alarm-deadline-title">
+            <section class="alarm-card" aria-labelledby="alarm-upcoming-title">
               <div class="settings-card-head">
                 <div>
-                  <h2 id="alarm-deadline-title">截止提醒</h2>
-                  <p>有截止时间的任务会按提前量弹窗提醒，点卡片去任务页编辑。</p>
+                  <h2 id="alarm-upcoming-title">即将到来的提醒</h2>
+                  <p>未来会发出的所有提醒，按时间从近到远排列；点「去编辑」跳到任务页修改。</p>
                 </div>
-                <span class="settings-meta" id="alarm-deadline-count">0 条</span>
+                <span class="settings-meta" id="alarm-upcoming-count">0 条</span>
               </div>
-              <div id="alarm-deadline-list" class="alarm-list"></div>
-              <div id="alarm-deadline-empty" class="empty pref-empty" hidden>还没有带截止时间的任务</div>
-            </section>
-
-            <section class="alarm-card" aria-labelledby="alarm-with-title">
-              <div class="settings-card-head">
-                <div>
-                  <h2 id="alarm-with-title">已设提醒</h2>
-                  <p>到点会弹出置顶提醒窗，点「确认知道了」才结束；重启后不会重复响。</p>
-                </div>
-                <span class="settings-meta" id="alarm-with-count">0 条</span>
-              </div>
-              <div id="alarm-with-list" class="alarm-list"></div>
-              <div id="alarm-with-empty" class="empty pref-empty" hidden>还没有设闹铃的任务</div>
+              <div id="alarm-upcoming-list" class="alarm-list"></div>
+              <div id="alarm-upcoming-empty" class="empty pref-empty" hidden>近期没有会响的提醒</div>
             </section>
 
             <section class="alarm-card" aria-labelledby="alarm-without-title">
               <div class="settings-card-head">
                 <div>
                   <h2 id="alarm-without-title">未设提醒</h2>
-                  <p>点「设置提醒」补一个一次性闹铃。</p>
+                  <p>没有截止时间、也没设闹铃的任务；点「设置提醒」补一个一次性闹铃。</p>
                 </div>
                 <span class="settings-meta" id="alarm-without-count">0 条</span>
               </div>

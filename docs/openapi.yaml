@@ -170,8 +170,8 @@ paths:
   /api/views/alarm:
     get:
       tags: [任务与视图（F2–F4 / F15 / M10）]
-      summary: 闹铃视图（截止提醒 + 一次性闹铃）
-      description: 关联 AC-82、AC-85、AC-86。deadline_reminder = 有截止时间的任务（按截止升序）；with_reminder = 无截止且设了 remind_at 的任务；without_reminder =「未设提醒」分组。已完成 / 已取消不显示。
+      summary: 闹铃视图（未来会发出的所有提醒）
+      description: 关联 AC-82、AC-85、AC-86。upcoming = 未来会响的提醒逐条列表（截止提前各档 / 一次性闹铃 / 延后，按触发时间升序）；without_reminder = 无截止、未设闹铃、未完成的任务（可补设）。已完成 / 已取消 / 已提交不显示。
       operationId: getAlarmView
       responses:
         '200':
@@ -1272,17 +1272,25 @@ components:
 
     AlarmView:
       type: object
-      required: [deadline_reminder, with_reminder, without_reminder]
+      required: [upcoming, without_reminder]
       properties:
-        deadline_reminder:
+        upcoming:
           type: array
-          items: {$ref: '#/components/schemas/Task'}
-        with_reminder:
-          type: array
-          items: {$ref: '#/components/schemas/Task'}
+          items: {$ref: '#/components/schemas/UpcomingReminder'}
         without_reminder:
           type: array
           items: {$ref: '#/components/schemas/Task'}
+
+    UpcomingReminder:
+      type: object
+      required: [task_id, task_title, kind, trigger_at, status]
+      properties:
+        task_id: {type: integer}
+        task_title: {type: string}
+        kind: {type: string, enum: [截止提前, 闹铃, 延后]}
+        lead_minutes: {type: integer, nullable: true}
+        trigger_at: {type: string, format: date-time}
+        status: {$ref: '#/components/schemas/TaskStatus'}
 
     TimelineTask:
       type: object

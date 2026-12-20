@@ -1111,6 +1111,15 @@ button.danger { color: var(--crimson); border-color: #efb8b0; }
 }
 .alarm-item-main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .alarm-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.alarm-item-kind {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
 .alarm-item-title {
   font-size: 14.5px;
   font-weight: 650;
